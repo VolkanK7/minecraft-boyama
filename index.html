@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#7ec0ee">
@@ -12,12 +12,12 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Minecraft Boyama</title>
 <style>
-  * { box-sizing: border-box; }
+  /* yalnız kaydırma: çift dokunuş ve iki parmak sayfayı büyütmesin */
+  * { box-sizing: border-box; touch-action: pan-x pan-y; }
   [hidden] { display: none !important; }
   body { margin: 0; padding: 6px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 6px;
     background: #7ec0ee; font-family: system-ui, sans-serif; overflow: hidden; user-select: none;
-    -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation; overscroll-behavior: none; }
+    -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
   button { cursor: pointer; border: 3px solid #333; border-radius: 14px; background: #fff; font: inherit; font-weight: 700; padding: 4px 10px; min-height: 52px; color: #000; }
   button[aria-pressed="true"] { background: #ffd83d; outline: 4px solid #000; }
   header { display: flex; align-items: center; gap: 8px; }
@@ -1079,6 +1079,9 @@ $('home').onclick = () => { closeMenu(); $('gallery').hidden = false; };
 $('sample').onclick = () => $('sample').classList.toggle('big');
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+
+// iOS Safari user-scalable=no'yu yok sayar; iki parmakla büyütme ve çift dokunuş burada da engellenir.
+for (const type of ['gesturestart', 'dblclick']) document.addEventListener(type, e => e.preventDefault());
 
 $('pictures').firstChild.click();
 $('pencils').firstChild.click();
