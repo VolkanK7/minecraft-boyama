@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#7ec0ee">
+<title>Minecraft Boyama</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 6px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 6px;
+    background: #7ec0ee; font-family: system-ui, sans-serif; overflow: hidden; user-select: none;
+    -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation; overscroll-behavior: none; }
+  button { cursor: pointer; border: 3px solid #333; background: #ddd; font: inherit; padding: 4px 10px; min-height: 44px; color: #000; }
+  #size { width: 150px; height: 44px; vertical-align: middle; }
+  button[aria-pressed="true"] { background: #fff; border-color: #fff; outline: 3px solid #000; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  #selected { font-weight: 600; font-size: 14px; text-align: center; }
+  main { flex: 1; min-height: 0; display: flex; gap: 6px; }
+  #stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+  /* Resim 16:10; kalan alana sığan en büyük boyut. */
+  #board { position: relative; width: min(100cqw, 160cqh); aspect-ratio: 16 / 10; background: #fff; }
+  #board canvas, #board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #board canvas { touch-action: none; cursor: crosshair; }
+  #board svg { pointer-events: none; }
+  .lines, .mark { fill: none; stroke-linecap: square; }
+  .lines { stroke: #222; stroke-width: .35; }
+  .mark { stroke: #ff00c8; stroke-width: .8; }
+  #pencils { display: grid; grid-template-columns: repeat(3, 40px); gap: 5px; align-content: safe center; overflow-y: auto; padding-top: 6px; }
+  /* kalem: renkli gövde + sivri uç */
+  .pencil { width: 40px; height: min(60px, 7.5vh); min-height: 0; padding: 0; border: 0; background: var(--c);
+    clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
+  .pencil[aria-pressed="true"] { background: var(--c); outline: 0; transform: translateY(-5px); box-shadow: inset 0 -10px 0 #fff, inset 0 -14px 0 #000; }
+  #sample { align-self: center; width: clamp(150px, 17vw, 380px); padding: 4px; font-size: 13px; background: #fff; }
+  #sample canvas { display: block; width: 100%; }
+  #sample.big { position: fixed; inset: 0; margin: auto; z-index: 1; width: min(96vw, 140vh); height: fit-content; }
+  /* dik ekran: kalemler ve örnek resmin üstünde */
+  @media (orientation: portrait) {
+    main { flex-direction: column; }
+    #pencils { display: flex; flex-wrap: wrap; justify-content: center; }
+    .pencil { height: 52px; }
+    #sample { order: -1; width: min(55vw, 30vh * 1.6); }
+  }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="bar" id="pictures"></span>
+  <button id="eraser" aria-pressed="false">🧽 Silgi</button>
+  <label>Kalınlık <input id="size" type="range" min="8" max="90" value="30"></label>
+  <button id="clear">🗑️ Temizle</button>
+  <button id="full">⛶ Tam ekran</button>
+</div>
+<div id="selected" role="status"></div>
+<main>
+  <div id="pencils"></div>
+  <div id="stage"><div id="board"></div></div>
+  <button id="sample"></button>
+</main>
+
+<script>
+// Izgara 160x100. Parça: { name, rects: [x,y,en,boy], tile?: [en,boy,kaydırma] (blok çizgileri), split?: her dikdörtgen ayrı çizilir }.
+// Sonraki parça öncekinin üstüne çizilir. Aynı parça birlikte boyanır.
+const W = 160, H = 100, CELL = 8;
+const part = (name, rects, opts) => ({ name, rects, ...opts });
+// Karakter ölçüsü (Minecraft pikseli) -> ızgara
+const at = (ox, oy, s) => (name, rects, opts) => part(name, rects.map(([x, y, w, h]) => [ox + x * s, oy + y * s, w * s, h * s]), opts);
+
+function steve(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Steve yüzü', [[4, 0, 8, 8]]),
+    p('Steve saçı', [[4, 0, 8, 2], [4, 2, 1, 1], [11, 2, 1, 1]]),
+    p('Göz akları', [[5, 4, 1, 1], [10, 4, 1, 1]]),
+    p('Göz bebekleri', [[6, 4, 1, 1], [9, 4, 1, 1]]),
+    p('Burun', [[7, 5, 2, 1]]),
+    p('Sakal', [[6, 6, 1, 2], [9, 6, 1, 2], [7, 7, 2, 1]]),
+    p('Ağız', [[7, 6, 2, 1]]),
+    p('Tişört', [[4, 8, 8, 12], [0, 8, 4, 4], [12, 8, 4, 4]], { split: true }),
+    p('Yaka', [[6, 8, 4, 1], [7, 9, 2, 1]]),
+    p('Kollar', [[0, 12, 4, 8], [12, 12, 4, 8]]),
+    p('Pantolon', [[4, 20, 4, 10], [8, 20, 4, 10]], { split: true }),
+    p('Ayakkabılar', [[4, 30, 4, 2], [8, 30, 4, 2]], { split: true }),
+  ];
+}
+function creeper(ox, oy, s, title = 'Creeper') {
+  const p = at(ox, oy, s);
+  return [
+    p(title + ' gövdesi', [[0, 8, 8, 12]]),
+    p(title + ' ayakları', [[0, 20, 4, 6], [4, 20, 4, 6]], { split: true }),
+    p(title + ' kafası', [[0, 0, 8, 8]]),
+    // yüze leke koyma: gözler ve ağız okunmaz oluyor
+    p(title + ' lekeleri', [[1, 9, 2, 2], [5, 10, 2, 1],
+      [3, 13, 1, 2], [0, 16, 2, 1], [6, 15, 2, 2], [1, 22, 2, 1], [5, 23, 2, 2]]),
+    p(title + ' gözleri', [[1, 2, 2, 2], [5, 2, 2, 2]]),
+    p(title + ' ağzı', [[3, 4, 2, 1], [2, 5, 4, 2], [2, 7, 1, 1], [5, 7, 1, 1]]),
+  ];
+}
+function pig(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Domuz gövdesi', [[7, 2, 15, 9]]),
+    p('Domuz ayakları', [[8, 11, 4, 6], [18, 11, 4, 6]]),
+    p('Domuz toynakları', [[8, 15, 4, 2], [18, 15, 4, 2]]),
+    p('Domuz kafası', [[0, 0, 8, 8]]),
+    p('Domuz gözleri', [[0, 3, 1, 1], [7, 3, 1, 1]]),
+    p('Domuz göz akları', [[1, 3, 1, 1], [6, 3, 1, 1]]),
+    p('Domuz burnu', [[2, 4, 4, 3]]),
+    p('Burun delikleri', [[2, 5, 1, 1], [5, 5, 1, 1]]),
+  ];
+}
+function villager(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Köylü cübbesi', [[3, 10, 10, 18]]),
+    p('Cübbe şeridi', [[7, 17, 2, 11]]),
+    p('Köylü ayakları', [[4, 28, 3, 2], [9, 28, 3, 2]]),
+    p('Köylü kolları', [[0, 11, 4, 7], [12, 11, 4, 7], [4, 14, 8, 4]]),
+    p('Köylü elleri', [[6, 14, 4, 4]]),
+    p('Köylü kafası', [[4, 0, 8, 10]]),
+    p('Köylü kaşı', [[5, 3, 6, 1]]),
+    p('Köylü göz akları', [[5, 4, 1, 1], [10, 4, 1, 1]]),
+    p('Köylü gözleri', [[6, 4, 1, 1], [9, 4, 1, 1]]),
+    p('Köylü ağzı', [[6, 8, 4, 1]]),
+    p('Köylü burnu', [[7, 5, 2, 6]]),
+  ];
+}
+function enderman(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Enderman bacakları', [[3, 20, 2, 26], [7, 20, 2, 26]], { split: true }),
+    p('Enderman gövdesi', [[2, 8, 8, 12]]),
+    p('Enderman kolları', [[0, 8, 2, 26], [10, 8, 2, 26]], { split: true }),
+    p('Enderman kafası', [[2, 0, 8, 8]]),
+    p('Enderman gözleri', [[2, 4, 3, 1], [7, 4, 3, 1]]),
+    p('Enderman göz bebekleri', [[3, 4, 1, 1], [8, 4, 1, 1]]),
+    p('Elindeki toprak blok', [[2, 24, 8, 8]]),
+    p('Bloğun çimeni', [[2, 24, 8, 2], [3, 26, 1, 1], [6, 26, 2, 1]]),
+  ];
+}
+function ghast(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Ghast gövdesi', [[0, 0, 16, 16]]),
+    p('Ghast kolları', [[1, 16, 2, 5], [5, 16, 2, 8], [9, 16, 2, 6], [13, 16, 2, 7]]),
+    p('Ghast yüzü', [[2, 6, 4, 1], [10, 6, 4, 1], [3, 7, 2, 2], [11, 7, 2, 2], [6, 10, 4, 3]]),
+  ];
+}
+
+// bg: boşta kalan yer
+const PICTURES = {
+  'Creeper Baskını': { bg: 'Gökyüzü', parts: [
+    part('Güneş', [[8, 6, 14, 14]]),
+    part('Bulutlar', [[30, 10, 24, 5], [35, 6, 12, 4], [96, 14, 20, 5], [102, 10, 10, 4]]),
+    part('Tepeler', [[0, 64, 44, 16], [6, 56, 26, 8], [92, 68, 68, 12], [108, 60, 20, 8]]),
+    part('Ağaç gövdesi', [[134, 46, 10, 34]], { tile: [5, 7, 0] }),
+    part('Yapraklar', [[118, 18, 42, 28], [126, 10, 28, 8]], { tile: [7, 7, 0] }),
+    part('Elmalar', [[124, 32, 4, 4], [146, 22, 4, 4], [150, 38, 4, 4]]),
+    part('Çimen', [[0, 80, 160, 5]]),
+    part('Toprak', [[0, 85, 160, 15]], { tile: [10, 8, 5] }),
+    part('Taşlar', [[12, 88, 7, 5], [70, 92, 9, 5], [124, 87, 8, 5]]),
+    ...creeper(20, 28, 2, 'Küçük creeper'),
+    ...creeper(54, 2, 3),
+    part('TNT', [[88, 60, 22, 20]], { tile: [4, 99, 0] }),
+    part('TNT etiketi', [[88, 66, 22, 9]]),
+    part('TNT yazısı', [[91, 68, 5, 1], [93, 69, 1, 4], [97, 68, 1, 5], [98, 69, 1, 1], [99, 70, 1, 1], [100, 71, 1, 1], [101, 68, 1, 5], [103, 68, 5, 1], [105, 69, 1, 4]]),
+    part('TNT fitili', [[98, 54, 2, 6]]),
+    part('Kıvılcım', [[96, 50, 6, 4]]),
+    part('Çiçek sapları', [[6, 74, 2, 6], [76, 74, 2, 6], [118, 74, 2, 6]]),
+    part('Çiçekler', [[4, 70, 6, 5], [74, 70, 6, 5], [116, 70, 6, 5]]),
+  ] },
+  'Steve Madende': { bg: 'Karanlık', parts: [
+    part('Taş duvar', [[0, 0, 160, 88]], { tile: [16, 11, 8] }),
+    part('Zemin', [[0, 88, 160, 12]], { tile: [12, 12, 0] }),
+    part('Elmas madeni bloğu', [[0, 11, 16, 11], [136, 44, 16, 11]], { split: true }),
+    part('Elmaslar', [[3, 13, 4, 3], [10, 17, 3, 3], [139, 46, 4, 3], [146, 50, 3, 3]]),
+    part('Altın madeni bloğu', [[128, 11, 16, 11], [8, 44, 16, 11]], { split: true }),
+    part('Altınlar', [[131, 13, 4, 3], [138, 17, 3, 3], [11, 46, 4, 3], [18, 50, 3, 3]]),
+    part('Meşale sapı', [[36, 28, 3, 14]]),
+    part('Meşale ateşi', [[34, 21, 7, 7]]),
+    ...steve(50, 2, 3),
+    part('Kılıç sapı', [[96, 64, 5, 5]]),
+    part('Kılıç siperi', [[94, 54, 5, 5], [98, 58, 6, 6], [104, 64, 5, 5]]),
+    part('Elmas kılıç', Array.from({ length: 8 }, (_, i) => [101 + i * 4, 54 - i * 5, 6, 6])),
+    part('Sandık', [[6, 68, 30, 22]]),
+    part('Sandık kapağı', [[6, 68, 30, 8]]),
+    part('Sandık kilidi', [[19, 73, 4, 7]]),
+    part('TNT', [[130, 70, 20, 20]], { tile: [4, 99, 2] }),
+    part('TNT etiketi', [[130, 76, 20, 8]]),
+  ] },
+  'Köy Evi': { bg: 'Gökyüzü', parts: [
+    part('Güneş', [[140, 6, 12, 12]]),
+    part('Bulutlar', [[96, 12, 24, 5], [101, 8, 12, 4], [4, 6, 16, 4]]),
+    part('Çimen', [[0, 78, 160, 22]]),
+    part('Yol', [[30, 78, 14, 6], [27, 84, 15, 8], [23, 92, 16, 8]], { split: true }),
+    part('Ev duvarı', [[8, 40, 58, 38]], { tile: [14, 5, 7] }),
+    part('Köşe kütükleri', [[6, 40, 5, 38], [63, 40, 5, 38]], { split: true }),
+    part('Baca', [[48, 12, 9, 18]], { tile: [5, 4, 2] }),
+    part('Çatı', [[2, 34, 70, 6], [8, 28, 58, 6], [14, 22, 46, 6], [22, 16, 30, 6]], { split: true, tile: [6, 6, 0] }),
+    part('Kapı', [[30, 54, 14, 24]]),
+    part('Kapı camları', [[32, 57, 4, 5], [38, 57, 4, 5]]),
+    part('Kapı kolu', [[40, 67, 2, 3]]),
+    part('Pencere çerçeveleri', [[13, 51, 13, 13], [48, 51, 13, 13]]),
+    part('Pencere camları', [[15, 53, 9, 9], [50, 53, 9, 9]], { tile: [99, 99, 0] }),
+    part('Çit', [[116, 54, 3, 24], [130, 54, 3, 24], [144, 54, 3, 24], [157, 54, 3, 24], [112, 59, 48, 3], [112, 68, 48, 3]]),
+    ...villager(76, 18, 2),
+    ...pig(112, 52, 2),
+    part('Çiçek sapları', [[7, 88, 2, 8], [60, 90, 2, 7], [108, 88, 2, 8], [148, 90, 2, 7]]),
+    part('Çiçekler', [[5, 84, 6, 5], [58, 86, 6, 5], [106, 84, 6, 5], [146, 86, 6, 5]]),
+  ] },
+  'Nether': { bg: 'Nether havası', parts: [
+    part('Netherrack zemin', [[0, 86, 160, 14]], { tile: [9, 7, 4] }),
+    part('Lav', [[0, 92, 30, 8], [6, 89, 14, 3], [96, 91, 64, 9], [124, 88, 20, 3]]),
+    part('Işık taşı', [[52, 0, 18, 7], [56, 7, 10, 5]], { tile: [4, 4, 0] }),
+    part('Obsidyen', [[8, 18, 48, 68]], { tile: [8, 8, 0] }),
+    part('Portal', [[16, 26, 32, 52]]),
+    part('Portal ışıkları', [[20, 30, 7, 3], [36, 40, 9, 3], [22, 52, 3, 9], [38, 62, 7, 3], [24, 70, 9, 3]]),
+    ...enderman(68, 5, 2),
+    ...ghast(116, 8, 2),
+    part('Ateş topu', [[100, 62, 12, 12]]),
+    part('Ateş topu alevi', [[112, 64, 8, 3], [112, 70, 5, 3], [102, 58, 8, 4]]),
+  ] },
+};
+const COLORS = {
+  'Kırmızı': '#e53935', 'Koyu kırmızı': '#7b2a2a', 'Turuncu': '#fb8c00', 'Sarı': '#fdd835',
+  'Açık yeşil': '#8bd35a', 'Yeşil': '#4caf3d', 'Koyu yeşil': '#2e6b27', 'Turkuaz': '#00aaaa',
+  'Elmas mavisi': '#5decd5', 'Gök mavisi': '#8ecbff', 'Mavi': '#1e88e5', 'Lacivert': '#45459c',
+  'Açık mor': '#e079fa', 'Mor': '#8e24aa', 'Koyu mor': '#2a1a45', 'Pembe': '#f2a7a5',
+  'Koyu pembe': '#d96c75', 'Ten': '#c89478', 'Koyu ten': '#a06a52', 'Kahverengi': '#8a5a36',
+  'Koyu kahverengi': '#3f2a14', 'Gri': '#9e9e9e', 'Koyu gri': '#555555', 'Siyah': '#151515', 'Beyaz': '#fafafa',
+};
+// Örnek resimdeki renkler: parça adı -> kalem adı. 'Küçük creeper' parçaları Creeper renklerini kullanır.
+const SAMPLE = {
+  'Gökyüzü': 'Gök mavisi', 'Karanlık': 'Koyu gri', 'Nether havası': 'Koyu kahverengi',
+  'Güneş': 'Sarı', 'Bulutlar': 'Beyaz', 'Tepeler': 'Koyu yeşil', 'Ağaç gövdesi': 'Koyu kahverengi',
+  'Yapraklar': 'Yeşil', 'Elmalar': 'Kırmızı', 'Çimen': 'Açık yeşil', 'Toprak': 'Kahverengi', 'Taşlar': 'Gri',
+  'Creeper gövdesi': 'Yeşil', 'Creeper ayakları': 'Yeşil', 'Creeper kafası': 'Yeşil',
+  'Creeper lekeleri': 'Açık yeşil', 'Creeper gözleri': 'Siyah', 'Creeper ağzı': 'Siyah',
+  'TNT': 'Kırmızı', 'TNT etiketi': 'Beyaz', 'TNT yazısı': 'Siyah', 'TNT fitili': 'Koyu gri', 'Kıvılcım': 'Turuncu',
+  'Çiçek sapları': 'Koyu yeşil', 'Çiçekler': 'Kırmızı',
+  'Taş duvar': 'Gri', 'Zemin': 'Koyu gri', 'Elmas madeni bloğu': 'Gri', 'Elmaslar': 'Elmas mavisi',
+  'Altın madeni bloğu': 'Gri', 'Altınlar': 'Sarı', 'Meşale sapı': 'Kahverengi', 'Meşale ateşi': 'Turuncu',
+  'Steve yüzü': 'Ten', 'Steve saçı': 'Koyu kahverengi', 'Göz akları': 'Beyaz', 'Göz bebekleri': 'Lacivert',
+  'Burun': 'Koyu ten', 'Sakal': 'Koyu kahverengi', 'Ağız': 'Pembe', 'Tişört': 'Turkuaz', 'Yaka': 'Ten',
+  'Kollar': 'Ten', 'Pantolon': 'Lacivert', 'Ayakkabılar': 'Koyu gri',
+  'Kılıç sapı': 'Kahverengi', 'Kılıç siperi': 'Turkuaz', 'Elmas kılıç': 'Elmas mavisi',
+  'Sandık': 'Kahverengi', 'Sandık kapağı': 'Kahverengi', 'Sandık kilidi': 'Gri',
+  'Yol': 'Koyu ten', 'Ev duvarı': 'Koyu ten', 'Köşe kütükleri': 'Koyu kahverengi', 'Baca': 'Gri',
+  'Çatı': 'Kahverengi', 'Kapı': 'Kahverengi', 'Kapı camları': 'Gök mavisi', 'Kapı kolu': 'Koyu gri',
+  'Pencere çerçeveleri': 'Koyu kahverengi', 'Pencere camları': 'Gök mavisi', 'Çit': 'Kahverengi',
+  'Köylü cübbesi': 'Kahverengi', 'Cübbe şeridi': 'Koyu kahverengi', 'Köylü ayakları': 'Koyu gri',
+  'Köylü kolları': 'Koyu kahverengi', 'Köylü elleri': 'Ten', 'Köylü kafası': 'Ten', 'Köylü kaşı': 'Koyu kahverengi',
+  'Köylü göz akları': 'Beyaz', 'Köylü gözleri': 'Koyu yeşil', 'Köylü ağzı': 'Koyu kahverengi', 'Köylü burnu': 'Koyu ten',
+  'Domuz gövdesi': 'Pembe', 'Domuz ayakları': 'Pembe', 'Domuz toynakları': 'Koyu ten', 'Domuz kafası': 'Pembe',
+  'Domuz gözleri': 'Siyah', 'Domuz göz akları': 'Beyaz', 'Domuz burnu': 'Koyu pembe', 'Burun delikleri': 'Koyu kırmızı',
+  'Netherrack zemin': 'Koyu kırmızı', 'Lav': 'Turuncu', 'Işık taşı': 'Sarı', 'Obsidyen': 'Koyu mor',
+  'Portal': 'Mor', 'Portal ışıkları': 'Açık mor',
+  'Enderman bacakları': 'Siyah', 'Enderman gövdesi': 'Siyah', 'Enderman kolları': 'Siyah', 'Enderman kafası': 'Siyah',
+  'Enderman gözleri': 'Açık mor', 'Enderman göz bebekleri': 'Mor',
+  'Elindeki toprak blok': 'Kahverengi', 'Bloğun çimeni': 'Açık yeşil',
+  'Ghast gövdesi': 'Beyaz', 'Ghast kolları': 'Beyaz', 'Ghast yüzü': 'Gri',
+  'Ateş topu': 'Turuncu', 'Ateş topu alevi': 'Sarı',
+};
+const sampleOf = name => SAMPLE[name.replace('Küçük creeper', 'Creeper')];
+
+// Gerçek oyundaki gibi piksel gölgesi: her 2x2 hücrelik "piksel" biraz açık ya da koyu.
+const SHADES = [-26, -14, -6, 0, 0, 8, 16];
+function shade(hex, x, y) {
+  const px = x >> 1, py = y >> 1;
+  const d = SHADES[((Math.imul(px, 73856093) ^ Math.imul(py, 19349663)) >>> 4) % SHADES.length];
+  const channel = i => Math.min(255, Math.max(0, parseInt(hex.slice(i, i + 2), 16) + d));
+  return `rgb(${channel(1)},${channel(3)},${channel(5)})`;
+}
+console.assert(shade('#000000', 0, 0) >= 'rgb(0,0,0)' && !shade('#ffffff', 6, 2).includes('-'), 'shade bozuk');
+// Kalem, düz renk yerine bu dokuyla boyar. Doku tuvalin köşesine hizalı, yani hücrelerle çakışır.
+const patterns = {};
+function texture(ctx, hex) {
+  if (!patterns[hex]) {
+    const tile = document.createElement('canvas'), n = 32;
+    tile.width = tile.height = n * CELL;
+    const t = tile.getContext('2d');
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        t.fillStyle = shade(hex, x, y);
+        t.fillRect(x * CELL, y * CELL, CELL, CELL);
+      }
+    patterns[hex] = ctx.createPattern(tile, 'repeat');
+  }
+  return patterns[hex];
+}
+
+// grid: hangi parça (boyama sınırı). keys: hangi çizim bölgesi (çizgiler).
+function build(parts) {
+  const grid = Array.from({ length: H }, () => Array(W).fill(0));
+  const keys = Array.from({ length: H }, () => Array(W).fill('0'));
+  parts.forEach(({ rects, tile, split }, i) => rects.forEach(([x, y, w, h], n) => {
+    for (let r = y; r < y + h; r++)
+      for (let c = x; c < x + w; c++) {
+        grid[r][c] = i + 1;
+        let key = `${i + 1}`;
+        if (split) key += ':' + n;
+        if (tile) {
+          const row = Math.floor(r / tile[1]);
+          key += `:${row}:${Math.floor((c + (row % 2) * tile[2]) / tile[0])}`;
+        }
+        keys[r][c] = key;
+      }
+  }));
+  return { grid, keys };
+}
+// Komşu iki hücre farklıysa araya çizgi koyar (resmin dış kenarı da dahil).
+function outline(cells, key = v => v, outside = -1) {
+  const w = cells[0].length, h = cells.length;
+  const val = (x, y) => y >= 0 && y < h && x >= 0 && x < w ? key(cells[y][x]) : outside;
+  let d = '';
+  for (let y = 0; y <= h; y++)
+    for (let x = 0; x <= w; x++) {
+      if (x < w && val(x, y) !== val(x, y - 1)) d += `M${x} ${y}h1`;
+      if (y < h && val(x, y) !== val(x - 1, y)) d += `M${x} ${y}v1`;
+    }
+  return d;
+}
+console.assert(outline([[1]]) === 'M0 0h1M0 0v1M1 0v1M0 1h1', 'outline bozuk');
+for (const [title, { parts }] of Object.entries(PICTURES)) {
+  const inside = ([x, y, w, h]) => [x, y, w, h].every(Number.isInteger) && x >= 0 && y >= 0 && x + w <= W && y + h <= H;
+  for (const p of parts) console.assert(p.rects.every(inside), `${title}: ızgara dışı parça ${p.name}`);
+  const { grid } = build(parts);
+  for (const name of [PICTURES[title].bg, ...parts.map(p => p.name)])
+    console.assert(sampleOf(name) in COLORS, `${title}: örnek rengi yok ${name}`);
+  parts.forEach((p, i) => console.assert(grid.some(r => r.includes(i + 1)), `${title}: görünmeyen parça ${p.name}`));
+}
+
+const $ = id => document.getElementById(id);
+let color = COLORS['Kırmızı'], erasing = false, current, last;
+
+function addButton(parent, label, onClick) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.setAttribute('aria-pressed', 'false');
+  b.onclick = () => onClick(b);
+  $(parent).append(b);
+  return b;
+}
+function press(selected, group) {
+  group.forEach(b => b.setAttribute('aria-pressed', b === selected));
+}
+
+// Her resmin kendi tuvali var: resim değişince boyama kaybolmaz.
+const svgEl = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
+for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W * CELL;
+  canvas.height = H * CELL;
+  canvas.setAttribute('aria-label', title + ' boyama alanı');
+  const { grid, keys } = build(parts), svg = svgEl('svg'), lines = svgEl('path'), mark = svgEl('path');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  lines.setAttribute('d', outline(keys));
+  lines.setAttribute('class', 'lines');
+  mark.setAttribute('class', 'mark');
+  svg.append(lines, mark);
+  const sample = document.createElement('canvas');
+  sample.width = canvas.width;
+  sample.height = canvas.height;
+  sample.setAttribute('aria-label', title + ' renkli örnek');
+  const sctx = sample.getContext('2d'), names = [bg, ...parts.map(p => p.name)];
+  grid.forEach((row, y) => row.forEach((id, x) => {
+    sctx.fillStyle = shade(COLORS[sampleOf(names[id])], x, y);
+    sctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+  }));
+  sctx.scale(CELL, CELL);
+  sctx.lineWidth = .3;
+  sctx.stroke(new Path2D(outline(keys)));
+  const picture = { sample, canvas, svg, grid, mark, names, id: null, clip: null };
+  canvas.onpointerdown = e => {
+    // İlk parmak/kalem dışındakiler (avuç içi) yok sayılır.
+    if (!e.isPrimary) return;
+    const p = point(e);
+    const x = Math.min(W - 1, Math.max(0, Math.floor(p[0] / CELL)));
+    const y = Math.min(H - 1, Math.max(0, Math.floor(p[1] / CELL)));
+    // İlk dokunuş parçayı seçer; boyama sadece seçili parçanın üstünde başlar.
+    if (grid[y][x] !== picture.id) return select(picture, grid[y][x]);
+    canvas.setPointerCapture(e.pointerId);
+    last = p;
+    draw(p);
+  };
+  canvas.onpointermove = e => { if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) draw(point(e)); };
+  addButton('pictures', title, b => {
+    press(b, [...$('pictures').children]);
+    current = picture;
+    $('board').replaceChildren(canvas, svg);
+    $('sample').replaceChildren('Örnek (büyütmek için dokun)', sample);
+    showSelection();
+  });
+}
+
+function select(picture, id) {
+  picture.id = id;
+  picture.clip = new Path2D();
+  // Satırdaki bitişik hücreler tek dikdörtgen olur (büyük parçalarda hız için).
+  picture.grid.forEach((row, y) => {
+    for (let x = 0, start = -1; x <= W; x++) {
+      if (row[x] === id) { if (start < 0) start = x; }
+      else if (start >= 0) { picture.clip.rect(start * CELL, y * CELL, (x - start) * CELL, CELL); start = -1; }
+    }
+  });
+  picture.mark.setAttribute('d', outline(picture.grid, v => v === id ? 1 : 0, 0));
+  showSelection();
+}
+function showSelection() {
+  $('selected').textContent = current.id === null
+    ? 'Önce boyamak istediğin parçaya dokun.'
+    : `Seçili: ${current.names[current.id]}. Örnekteki renk: ${sampleOf(current.names[current.id])}.`;
+}
+
+function point(e) {
+  const c = e.target, r = c.getBoundingClientRect();
+  return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height];
+}
+function draw(p) {
+  const ctx = current.canvas.getContext('2d');
+  ctx.save();
+  ctx.clip(current.clip);
+  ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = texture(ctx, color);
+  ctx.lineWidth = $('size').value;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(...last);
+  ctx.lineTo(...p);
+  ctx.stroke();
+  ctx.restore();
+  last = p;
+}
+
+const tools = () => [...$('pencils').children, $('eraser')];
+for (const [name, value] of Object.entries(COLORS)) {
+  const b = addButton('pencils', '', btn => { color = value; erasing = false; press(btn, tools()); });
+  b.className = 'pencil';
+  b.style.setProperty('--c', value);
+  b.title = name;
+  b.setAttribute('aria-label', name + ' kalem');
+}
+$('eraser').onclick = () => { erasing = true; press($('eraser'), tools()); };
+
+// İki dokunuşlu onay: confirm() penceresi tam ekrandan çıkarır.
+let armed;
+$('clear').onclick = () => {
+  if (armed) {
+    current.canvas.getContext('2d').clearRect(0, 0, W * CELL, H * CELL);
+    disarm();
+  } else {
+    $('clear').textContent = '❗ Emin misin?';
+    armed = setTimeout(disarm, 3000);
+  }
+};
+function disarm() {
+  clearTimeout(armed);
+  armed = null;
+  $('clear').textContent = '🗑️ Temizle';
+}
+
+// iPhone Safari tam ekranı desteklemez; orada düğme gizlenir.
+$('full').hidden = !document.fullscreenEnabled;
+$('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.onfullscreenchange = () => $('full').textContent = document.fullscreenElement ? '✖ Tam ekrandan çık' : '⛶ Tam ekran';
+
+$('sample').onclick = () => $('sample').classList.toggle('big');
+
+$('pictures').firstChild.click();
+$('pencils').firstChild.click();
+</script>
+</body>
+</html>
