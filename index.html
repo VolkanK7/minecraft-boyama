@@ -21,6 +21,19 @@
   #size { width: 150px; height: 44px; vertical-align: middle; }
   button[aria-pressed="true"] { background: #fff; border-color: #fff; outline: 3px solid #000; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  [hidden] { display: none !important; }
+  #pictures { gap: 6px; }
+  #pictures button { font-size: 13px; padding: 2px 6px; min-height: 36px; }
+  #brush, #bucket, #eraser, #sticker, #numbers, #undo, #sound, #download, #clear, #full, #stickers button { font-size: 22px; min-width: 48px; }
+  .nums text { font: 700 var(--fs) system-ui, sans-serif; fill: #555; text-anchor: middle; dominant-baseline: central; }
+  .nums { display: none; }
+  .numbers .nums { display: inline; }
+  .numbers .pencil::after { content: attr(data-n); color: #fff; font: 700 16px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .squares { fill: none; stroke: #ccc; stroke-width: .15; }
+  #party { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+  #party b { position: absolute; inset: 40% 0 auto; text-align: center; font: 900 clamp(36px, 10vmin, 90px) 'Arial Black', system-ui, sans-serif; color: #ffd83d; -webkit-text-stroke: 8px #4a2a0a; paint-order: stroke fill; }
+  #party span { position: absolute; top: -10%; font-size: 34px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(125vh) rotate(360deg); } }
   .owner { margin: 0; text-align: center; line-height: 1.15; font-size: clamp(28px, 6vmin, 64px); letter-spacing: 3px;
     font-family: 'Arial Black', system-ui, sans-serif; font-weight: 900; color: #ffd83d;
     -webkit-text-stroke: 6px #4a2a0a; paint-order: stroke fill; text-shadow: 0 4px 0 #b36b00, 0 8px 0 rgb(0 0 0 / .25); padding-bottom: 6px; }
@@ -56,13 +69,21 @@
 </style>
 </head>
 <body>
+<div class="bar" id="pictures"></div>
 <div class="bar">
-  <span class="bar" id="pictures"></span>
-  <button id="eraser" aria-pressed="false">🧽 Silgi</button>
-  <label>Kalınlık <input id="size" type="range" min="8" max="90" value="30"></label>
-  <button id="clear">🗑️ Temizle</button>
-  <button id="full">⛶ Tam ekran</button>
+  <button id="undo" title="Geri al" aria-label="Geri al">↩️</button>
+  <button id="brush" title="Kalem" aria-label="Kalem" aria-pressed="true">🖍️</button>
+  <button id="bucket" title="Boya kovası" aria-label="Boya kovası" aria-pressed="false">🎨</button>
+  <button id="eraser" title="Silgi" aria-label="Silgi" aria-pressed="false">🧽</button>
+  <button id="sticker" title="Sticker" aria-label="Sticker" aria-pressed="false">⭐</button>
+  <button id="numbers" title="Numaraya göre boya" aria-label="Numaraya göre boya" aria-pressed="false">🔢</button>
+  <input id="size" type="range" min="8" max="90" value="30" aria-label="Kalınlık">
+  <button id="sound" title="Ses" aria-label="Ses">🔊</button>
+  <button id="download" title="Resmi indir" aria-label="Resmi indir">💾</button>
+  <button id="clear" title="Temizle" aria-label="Temizle">🗑️</button>
+  <button id="full" title="Tam ekran" aria-label="Tam ekran">⛶</button>
 </div>
+<div class="bar" id="stickers" hidden></div>
 <h1 class="owner">⭐ Kuzey Karakuş ⭐</h1>
 <div id="selected" role="status"></div>
 <main>
@@ -70,6 +91,7 @@
   <div id="stage"><div id="board"></div><button id="unzoom" hidden>🔍 Uzaklaş</button></div>
   <button id="sample"></button>
 </main>
+<div id="party" aria-live="polite"></div>
 
 <script>
 // Izgara 160x100. Parça: { name, rects: [x,y,en,boy], tile?: [en,boy,kaydırma] (blok çizgileri), split?: her dikdörtgen ayrı çizilir }.
@@ -563,7 +585,101 @@ function load(title, canvas) {
   img.src = data;
 }
 let zoom = null; // yakınlaştırılmışsa { part, k }
-let color = COLORS['Kırmızı'], erasing = false, current, active, last;
+let tool = 'brush', sticker = '⭐', numbers = false;
+
+// Boyanmış hücre oranı (hücre ortasındaki piksele bakar).
+function coverage(data, cells) {
+  const w = W * CELL;
+  return cells.filter(([x, y]) => data[((y * CELL + CELL / 2) * w + x * CELL + CELL / 2) * 4 + 3] > 0).length / cells.length;
+}
+console.assert(coverage({ [(4 * W * CELL + 4) * 4 + 3]: 255 }, [[0, 0], [1, 0]]) === .5, 'coverage bozuk');
+const ALL_CELLS = Array.from({ length: W * H }, (_, i) => [i % W, Math.floor(i / W)]);
+
+// Sesler dosyasız üretilir.
+let audio, muted = false;
+try { muted = localStorage.getItem('boyama:ses') === 'kapali'; } catch { /* kayıt kapalıysa ses açık kalır */ }
+function beep(freq, time = .08, delay = 0, type = 'square') {
+  if (muted || !window.AudioContext) return;
+  audio ??= new AudioContext();
+  audio.resume();
+  const t = audio.currentTime + delay, osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(.06, t);
+  gain.gain.exponentialRampToValueAtTime(.001, t + time);
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + time);
+}
+const dig = () => beep(120 + Math.random() * 90, .07);
+
+function celebrate() {
+  const party = $('party');
+  party.innerHTML = '<b>Aferin Kuzey! 🎉</b>';
+  for (let i = 0; i < 40; i++) {
+    const star = document.createElement('span');
+    star.textContent = ['⭐', '💎', '🎉', '❤️'][i % 4];
+    star.style.cssText = `left:${Math.random() * 95}%;animation-duration:${2 + Math.random() * 2}s;animation-delay:${Math.random()}s`;
+    party.append(star);
+  }
+  [523, 659, 784, 1047].forEach((f, i) => beep(f, .25, i * .15, 'triangle'));
+  setTimeout(() => party.replaceChildren(), 5000);
+}
+// Sahnenin tamamı boyanınca bir kez kutla.
+function checkDone() {
+  if (current.pixel) return;
+  const done = coverage(current.canvas.getContext('2d').getImageData(0, 0, W * CELL, H * CELL).data, ALL_CELLS) >= .95;
+  if (done && !current.celebrated) celebrate();
+  current.celebrated = done;
+}
+
+// Geri al: her işlemden önceki hâl saklanır (en fazla 20).
+function snapshot() {
+  current.history.push(current.canvas.toDataURL());
+  if (current.history.length > 20) current.history.shift();
+}
+function undo() {
+  const picture = current, data = picture.history.pop();
+  if (!data) return;
+  const img = new Image();
+  img.onload = () => {
+    const ctx = picture.canvas.getContext('2d');
+    ctx.clearRect(0, 0, W * CELL, H * CELL);
+    ctx.drawImage(img, 0, 0);
+    save(picture.title, picture.canvas);
+  };
+  img.src = data;
+}
+
+// Parçanın içine sığan en büyük karenin ortası: numara oraya yazılır.
+function labelSpot({ cells }) {
+  const size = new Map();
+  let best = [1, ...cells[0]];
+  for (const [x, y] of [...cells].sort((a, b) => a[1] - b[1] || a[0] - b[0])) {
+    const d = 1 + Math.min(size.get(y * W + x - 1) ?? 0, size.get((y - 1) * W + x) ?? 0, size.get((y - 1) * W + x - 1) ?? 0);
+    size.set(y * W + x, d);
+    if (d > best[0]) best = [d, x, y];
+  }
+  const [d, x, y] = best;
+  return { x: x + 1 - d / 2, y: y + 1 - d / 2, d };
+}
+function numberLabels(grid, names) {
+  const g = svgEl('g'), seen = new Set();
+  g.setAttribute('class', 'nums');
+  grid.forEach((row, y) => row.forEach((id, x) => {
+    if (seen.has(y * W + x)) return;
+    const part = component(grid, x, y);
+    for (const [cx, cy] of part.cells) seen.add(cy * W + cx);
+    const spot = labelSpot(part), text = svgEl('text');
+    text.textContent = Object.keys(COLORS).indexOf(sampleOf(names[id])) + 1;
+    text.setAttribute('x', spot.x);
+    text.setAttribute('y', spot.y);
+    text.style.setProperty('--fs', Math.min(5, Math.max(1.6, spot.d * .7)) + 'px');
+    g.append(text);
+  }));
+  return g;
+}
+let color = COLORS['Kırmızı'], current, active, last, lastSound = 0;
 
 function addButton(parent, label, onClick) {
   const b = document.createElement('button');
@@ -602,45 +718,113 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   sctx.scale(CELL, CELL);
   sctx.lineWidth = .3;
   sctx.stroke(new Path2D(outline(keys)));
+  svg.append(numberLabels(grid, names));
   const layer = document.createElement('div');
   layer.className = 'layer';
   layer.append(canvas, svg);
-  const picture = { title, layer, sample, canvas, svg, grid, mark, names, id: null, clip: null };
+  const picture = { title, layer, sample, canvas, svg, grid, mark, names, lines: outline(keys), history: [], id: null, clip: null };
+  wire(picture);
+}
+
+// Kendi karakterini çiz: boş kare ızgara, dokunulan kare tamamen dolar.
+const SQUARE = 5 * CELL; // 32x20 kare
+{
+  const title = 'Kendi Karakterim';
+  const canvas = document.createElement('canvas');
+  canvas.width = W * CELL;
+  canvas.height = H * CELL;
+  canvas.setAttribute('aria-label', title + ' çizim alanı');
+  const svg = svgEl('svg'), lines = svgEl('path');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let d = '';
+  for (let x = 0; x <= W; x += 5) d += `M${x} 0V${H}`;
+  for (let y = 0; y <= H; y += 5) d += `M0 ${y}H${W}`;
+  lines.setAttribute('d', d);
+  lines.setAttribute('class', 'squares');
+  svg.append(lines);
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  layer.append(canvas, svg);
+  wire({ title, layer, canvas, svg, history: [], id: null, pixel: true });
+}
+
+function wire(picture) {
+  const { title, canvas, grid } = picture;
+  const finish = () => { save(title, canvas); if (picture === current) checkDone(); };
   canvas.onpointerdown = e => {
     e.preventDefault();
     const p = point(e);
     const x = Math.min(W - 1, Math.max(0, Math.floor(p[0] / CELL)));
     const y = Math.min(H - 1, Math.max(0, Math.floor(p[1] / CELL)));
+    if (tool === 'sticker') {
+      snapshot();
+      stamp(p);
+      return finish();
+    }
     // Yakınlaştırılmışken seçim değişmez: her dokunuş seçili parçayı boyar.
-    if (!zoom) {
+    if (!picture.pixel && !zoom) {
       const small = smallTarget(grid, x, y, picture.id);
       // Küçük parça: önce yakınlaştır, boyama sonraki dokunuşta (görüntü parmağın altında kayar).
+      // Kova parçayı tek dokunuşla doldurduğu için yakınlaştırmaz.
       if (small) {
         if (small.id !== picture.id) select(picture, small.id);
-        return zoomTo(small);
+        if (tool !== 'bucket') return zoomTo(small);
+      } else if (grid[y][x] !== picture.id) {
+        // Dokunulan parça seçilir ve aynı dokunuşla boyanır; boya o parçanın dışına taşmaz.
+        select(picture, grid[y][x]);
       }
-      // Dokunulan parça seçilir ve aynı dokunuşla boyanır; boya o parçanın dışına taşmaz.
-      if (grid[y][x] !== picture.id) select(picture, grid[y][x]);
+    }
+    snapshot();
+    if (tool === 'bucket' && !picture.pixel) {
+      fillPart();
+      finish();
+      return zoom && zoomOut();
     }
     // En son dokunan parmak çizer: ekrana yaslanan avuç içi sonraki dokunuşları engellemez.
     active = e.pointerId;
     canvas.setPointerCapture(active);
     last = p;
+    dig();
     draw(p);
   };
-  canvas.onpointermove = e => { if (e.pointerId === active && canvas.hasPointerCapture(active)) draw(point(e)); };
-  canvas.onpointerup = e => { save(title, canvas); if (e.pointerId === active) zoomOutIfDone(); };
-  canvas.onpointercancel = () => save(title, canvas);
+  canvas.onpointermove = e => {
+    if (e.pointerId !== active || !canvas.hasPointerCapture(active)) return;
+    if (e.timeStamp - lastSound > 130) { lastSound = e.timeStamp; dig(); }
+    draw(point(e));
+  };
+  canvas.onpointerup = e => { finish(); if (e.pointerId === active) zoomOutIfDone(); };
+  canvas.onpointercancel = finish;
   load(title, canvas);
   addButton('pictures', title, b => {
     press(b, [...$('pictures').children]);
     current = picture;
-    $('board').replaceChildren(layer);
+    $('board').replaceChildren(picture.layer);
     zoomOut();
-    $('sample').replaceChildren('Örnek (büyütmek için dokun)', sample);
+    $('sample').hidden = !!picture.pixel;
+    if (picture.sample) $('sample').replaceChildren('Örnek (büyütmek için dokun)', picture.sample);
     pickSampleColor();
     showSelection();
   });
+}
+
+function fillPart() {
+  const ctx = current.canvas.getContext('2d');
+  ctx.save();
+  ctx.clip(current.clip);
+  ctx.fillStyle = texture(ctx, color);
+  ctx.fillRect(0, 0, W * CELL, H * CELL);
+  ctx.restore();
+  beep(330, .12, 0, 'triangle');
+  beep(495, .15, .08, 'triangle');
+}
+function stamp([x, y]) {
+  const ctx = current.canvas.getContext('2d');
+  ctx.font = `${Number($('size').value) * 2 + 40}px serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#000';
+  ctx.fillText(sticker, x, y);
+  beep(660, .1, 0, 'triangle');
 }
 
 function select(picture, id) {
@@ -657,17 +841,21 @@ function select(picture, id) {
   pickSampleColor();
   showSelection();
 }
-// Seçili parçanın örnek rengini kaleme alır; silgi açıksa dokunmaz.
+// Seçili parçanın örnek rengini kaleme alır. Numara modunda kalemi çocuk seçer.
 function pickSampleColor() {
-  if (erasing || current.id === null) return;
+  if (numbers || current.id === null) return;
   const name = sampleOf(current.names[current.id]);
   color = COLORS[name];
-  press($('pencils').children[Object.keys(COLORS).indexOf(name)], tools());
+  press($('pencils').children[Object.keys(COLORS).indexOf(name)], [...$('pencils').children]);
 }
 function showSelection() {
-  $('selected').textContent = current.id === null
-    ? 'Boyamak istediğin parçaya dokunup sürükle.'
-    : `Seçili: ${current.names[current.id]}. Örnekteki renk: ${sampleOf(current.names[current.id])}.`;
+  let text = 'Boyamak istediğin parçaya dokunup sürükle.';
+  if (current.pixel) text = 'Karelere dokunup kendi karakterini çiz.';
+  else if (current.id !== null) {
+    text = `Seçili: ${current.names[current.id]}. ` +
+      (numbers ? 'Üstündeki numaralı kalemi seç.' : `Örnekteki renk: ${sampleOf(current.names[current.id])}.`);
+  }
+  $('selected').textContent = text;
 }
 
 // Hafif yakınlaştırma: parça küçüldükçe artar, çevresi görünür kalsın diye 1.5-3 arası.
@@ -692,7 +880,7 @@ function zoomOut() {
 }
 // Yakınlaştırılan parçanın hemen her hücresi boyandıysa geri dön.
 function zoomOutIfDone() {
-  if (!zoom || erasing) return;
+  if (!zoom || tool === 'eraser') return;
   const { part } = zoom, w = part.w * CELL;
   const data = current.canvas.getContext('2d').getImageData(part.x0 * CELL, part.y0 * CELL, w, part.h * CELL).data;
   const painted = part.cells.filter(([x, y]) =>
@@ -708,34 +896,117 @@ function point(e) {
 }
 function draw(p) {
   const ctx = current.canvas.getContext('2d');
+  const erasing = tool === 'eraser';
   ctx.save();
-  ctx.clip(current.clip);
-  ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
-  ctx.strokeStyle = texture(ctx, color);
-  ctx.lineWidth = $('size').value / Math.sqrt(zoom?.k ?? 1); // ekranda kalın: küçük parça birkaç sürüşte dolar
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(...last);
-  ctx.lineTo(...p);
-  ctx.stroke();
+  if (current.pixel) {
+    // Sürükleme boyunca geçilen her kare dolar.
+    const steps = Math.ceil(Math.hypot(p[0] - last[0], p[1] - last[1]) / (SQUARE / 4)) || 1;
+    ctx.fillStyle = texture(ctx, color);
+    for (let i = 0; i <= steps; i++) {
+      const [x, y] = [0, 1].map(a => Math.floor((last[a] + (p[a] - last[a]) * i / steps) / SQUARE) * SQUARE);
+      if (erasing) ctx.clearRect(x, y, SQUARE, SQUARE);
+      else ctx.fillRect(x, y, SQUARE, SQUARE);
+    }
+  } else {
+    ctx.clip(current.clip);
+    ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = texture(ctx, color);
+    ctx.lineWidth = $('size').value / Math.sqrt(zoom?.k ?? 1); // ekranda kalın: küçük parça birkaç sürüşte dolar
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(...last);
+    ctx.lineTo(...p);
+    ctx.stroke();
+  }
   ctx.restore();
   last = p;
 }
 
-const tools = () => [...$('pencils').children, $('eraser')];
-for (const [name, value] of Object.entries(COLORS)) {
-  const b = addButton('pencils', '', btn => { color = value; erasing = false; press(btn, tools()); });
+const TOOLS = ['brush', 'bucket', 'eraser', 'sticker'];
+function setTool(name) {
+  tool = name;
+  press($(name), TOOLS.map($));
+  $('stickers').hidden = name !== 'sticker';
+}
+for (const name of TOOLS) $(name).onclick = () => setTool(name);
+for (const emoji of ['⭐', '❤️', '💎', '🔥', '🌸', '👑', '⚔️', '🐺']) {
+  const b = addButton('stickers', emoji, btn => { sticker = emoji; press(btn, [...$('stickers').children]); });
+  b.setAttribute('aria-label', 'Sticker ' + emoji);
+}
+$('stickers').firstChild.click();
+Object.entries(COLORS).forEach(([name, value], i) => {
+  const b = addButton('pencils', '', btn => {
+    color = value;
+    press(btn, [...$('pencils').children]);
+    if (tool === 'eraser' || tool === 'sticker') setTool('brush');
+  });
   b.className = 'pencil';
   b.style.setProperty('--c', value);
+  b.dataset.n = i + 1;
   b.title = name;
-  b.setAttribute('aria-label', name + ' kalem');
-}
-$('eraser').onclick = () => { erasing = true; press($('eraser'), tools()); };
+  b.setAttribute('aria-label', `${name} kalem, numara ${i + 1}`);
+});
+
+$('undo').onclick = undo;
+$('numbers').onclick = () => {
+  numbers = !numbers;
+  $('numbers').setAttribute('aria-pressed', numbers);
+  document.body.classList.toggle('numbers', numbers);
+  showSelection();
+};
+const showSound = () => $('sound').textContent = muted ? '🔇' : '🔊';
+showSound();
+$('sound').onclick = () => {
+  muted = !muted;
+  showSound();
+  try { localStorage.setItem('boyama:ses', muted ? 'kapali' : 'acik'); } catch { /* yalnız bu oturumda geçerli */ }
+  beep(660);
+};
+// Boyamayı çizgileri ve ismiyle PNG yapar; tablette paylaş menüsü, bilgisayarda indirme.
+$('download').onclick = () => {
+  const out = document.createElement('canvas');
+  out.width = W * CELL;
+  out.height = H * CELL;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(current.canvas, 0, 0);
+  if (current.lines) {
+    ctx.save();
+    ctx.scale(CELL, CELL);
+    ctx.strokeStyle = '#222';
+    ctx.lineWidth = .35;
+    ctx.stroke(new Path2D(current.lines));
+    ctx.restore();
+  }
+  ctx.font = '900 40px system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = '#fff';
+  ctx.fillStyle = '#222';
+  ctx.strokeText('Kuzey Karakuş', out.width - 16, out.height - 16);
+  ctx.fillText('Kuzey Karakuş', out.width - 16, out.height - 16);
+  const name = current.title + '.png';
+  out.toBlob(blob => {
+    const file = new File([blob], name, { type: 'image/png' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file] }).catch(() => {}); // kullanıcı menüyü kapatabilir
+    } else {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+  });
+};
 
 // İki dokunuşlu onay: confirm() penceresi tam ekrandan çıkarır.
 let armed;
 $('clear').onclick = () => {
   if (armed) {
+    snapshot();
+    current.celebrated = false;
     current.canvas.getContext('2d').clearRect(0, 0, W * CELL, H * CELL);
     save(current.title, current.canvas);
     disarm();
@@ -747,13 +1018,13 @@ $('clear').onclick = () => {
 function disarm() {
   clearTimeout(armed);
   armed = null;
-  $('clear').textContent = '🗑️ Temizle';
+  $('clear').textContent = '🗑️';
 }
 
 // iPhone Safari tam ekranı desteklemez; orada düğme gizlenir.
 $('full').hidden = !document.fullscreenEnabled;
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-document.onfullscreenchange = () => $('full').textContent = document.fullscreenElement ? '✖ Tam ekrandan çık' : '⛶ Tam ekran';
+document.onfullscreenchange = () => $('full').textContent = document.fullscreenElement ? '✖' : '⛶';
 
 $('unzoom').onclick = zoomOut;
 $('sample').onclick = () => $('sample').classList.toggle('big');
