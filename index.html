@@ -6,6 +6,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#7ec0ee">
+<meta name="apple-mobile-web-app-title" content="Boyama">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>Minecraft Boyama</title>
 <style>
   * { box-sizing: border-box; }
@@ -36,7 +40,7 @@
   .mark { stroke: #ff00c8; stroke-width: calc(.8px * var(--thin, 1)); }
   #pencils { display: grid; grid-template-columns: repeat(3, 40px); gap: 5px; align-content: safe center; overflow-y: auto; padding-top: 6px; }
   /* kalem: renkli gövde + sivri uç */
-  .pencil { width: 40px; height: min(60px, 7.5vh); min-height: 0; padding: 0; border: 0; background: var(--c);
+  .pencil { width: 40px; height: min(60px, 6.4vh); min-height: 0; padding: 0; border: 0; background: var(--c);
     clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
   .pencil[aria-pressed="true"] { background: var(--c); outline: 0; transform: translateY(-5px); box-shadow: inset 0 -10px 0 #fff, inset 0 -14px 0 #000; }
   #sample { align-self: center; width: clamp(150px, 17vw, 380px); padding: 4px; font-size: 13px; background: #fff; }
@@ -156,6 +160,94 @@ function ghast(ox, oy, s) {
   ];
 }
 
+function zombie(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Zombi kafası', [[4, 0, 8, 8]]),
+    p('Zombi gözleri', [[5, 4, 2, 1], [9, 4, 2, 1]]),
+    p('Zombi ağzı', [[6, 6, 4, 1]]),
+    p('Zombi tişörtü', [[4, 8, 8, 12]]),
+    p('Zombi kolları', [[0, 8, 4, 5], [12, 8, 4, 5]]),
+    p('Zombi pantolonu', [[4, 20, 4, 10], [8, 20, 4, 10]], { split: true }),
+    p('Zombi ayakkabıları', [[4, 30, 4, 2], [8, 30, 4, 2]], { split: true }),
+  ];
+}
+function skeleton(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('İskelet kafası', [[4, 0, 8, 8]]),
+    p('İskelet gözleri', [[5, 3, 2, 2], [9, 3, 2, 2]]),
+    p('İskelet ağzı', [[5, 6, 6, 1]]),
+    p('İskelet göğsü', [[4, 8, 8, 12]]),
+    p('Kaburga boşlukları', [[5, 10, 2, 1], [9, 10, 2, 1], [5, 13, 2, 1], [9, 13, 2, 1], [5, 16, 2, 1], [9, 16, 2, 1]]),
+    p('İskelet kolları', [[2, 8, 2, 12], [12, 8, 2, 12]], { split: true }),
+    p('İskelet bacakları', [[5, 20, 2, 12], [9, 20, 2, 12]], { split: true }),
+    p('Yay', [[15, 11, 2, 10], [14, 9, 2, 2], [14, 21, 2, 2]]),
+  ];
+}
+function spider(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Örümcek bacakları', [[0, 3, 8, 2], [16, 3, 8, 2], [0, 5, 2, 8], [22, 5, 2, 8], [4, 8, 4, 2], [16, 8, 4, 2], [4, 10, 2, 3], [18, 10, 2, 3]]),
+    p('Örümcek gövdesi', [[6, 0, 12, 7]]),
+    p('Örümcek kafası', [[8, 3, 8, 8]]),
+    p('Örümcek gözleri', [[9, 5, 2, 2], [13, 5, 2, 2], [11, 8, 2, 1]]),
+  ];
+}
+function cow(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('İnek gövdesi', [[8, 2, 15, 10]]),
+    p('İnek lekeleri', [[11, 2, 5, 4], [18, 6, 4, 4], [10, 9, 3, 3]]),
+    p('İnek ayakları', [[9, 12, 4, 6], [19, 12, 4, 6]]),
+    p('İnek kafası', [[1, 1, 8, 8]]),
+    p('Boynuzlar', [[0, 0, 1, 3], [9, 0, 1, 3]]),
+    p('İnek gözleri', [[1, 4, 2, 1], [7, 4, 2, 1]]),
+    p('İnek burnu', [[2, 6, 6, 3]]),
+    p('İnek burun delikleri', [[3, 7, 1, 1], [6, 7, 1, 1]]),
+  ];
+}
+function sheep(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Koyun yünü', [[7, 1, 15, 11], [0, 0, 8, 8]], { split: true }),
+    p('Koyun ayakları', [[9, 12, 4, 5], [17, 12, 4, 5]]),
+    p('Koyun yüzü', [[1, 2, 6, 6]]),
+    p('Koyun gözleri', [[1, 3, 2, 1], [5, 3, 2, 1]]),
+    p('Koyun ağzı', [[3, 6, 2, 1]]),
+  ];
+}
+function chicken(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Tavuk gövdesi', [[1, 6, 10, 8]]),
+    p('Tavuk kanatları', [[0, 7, 2, 5], [10, 7, 2, 5]]),
+    p('Tavuk kafası', [[3, 0, 6, 7]]),
+    p('Tavuk gözleri', [[3, 2, 1, 1], [8, 2, 1, 1]]),
+    p('Tavuk gagası', [[3, 3, 6, 2]]),
+    p('Tavuk gerdanı', [[5, 5, 2, 2]]),
+    p('Tavuk bacakları', [[3, 14, 1, 4], [8, 14, 1, 4], [2, 17, 1, 1], [4, 17, 1, 1], [7, 17, 1, 1], [9, 17, 1, 1]]),
+  ];
+}
+function squid(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Mürekkep balığı gövdesi', [[0, 0, 12, 14]]),
+    p('Mürekkep balığı kolları', [[0, 14, 2, 6], [3, 14, 2, 8], [7, 14, 2, 8], [10, 14, 2, 6]]),
+    p('Mürekkep balığı gözleri', [[2, 8, 2, 2], [8, 8, 2, 2]]),
+    p('Mürekkep balığı ağzı', [[5, 11, 2, 2]]),
+  ];
+}
+function fish(ox, oy, s, title) {
+  const p = at(ox, oy, s);
+  return [
+    p(title + ' gövdesi', [[2, 2, 10, 6], [0, 3, 2, 4]]),
+    p(title + ' kuyruğu', [[12, 3, 2, 4], [14, 1, 2, 8], [5, 0, 5, 2]]),
+    p(title + ' şeritleri', [[6, 2, 2, 6], [10, 2, 1, 6]]),
+    p(title + ' gözü', [[3, 3, 2, 2]]),
+  ];
+}
+
 // bg: boşta kalan yer
 const PICTURES = {
   'Creeper Baskını': { bg: 'Gökyüzü', parts: [
@@ -229,6 +321,62 @@ const PICTURES = {
     part('Ateş topu', [[100, 62, 12, 12]]),
     part('Ateş topu alevi', [[112, 64, 8, 3], [112, 70, 5, 3], [102, 58, 8, 4]]),
   ] },
+  'Gece Canavarları': { bg: 'Gece göğü', parts: [
+    part('Ay', [[138, 6, 14, 14]]),
+    part('Yıldızlar', [[10, 8, 2, 2], [44, 4, 2, 2], [70, 14, 2, 2], [96, 6, 2, 2], [118, 22, 2, 2], [152, 30, 2, 2], [90, 34, 2, 2]]),
+    part('Ağaç gövdesi', [[146, 50, 8, 32]], { tile: [4, 7, 0] }),
+    part('Yapraklar', [[134, 32, 26, 20], [140, 26, 14, 6]], { tile: [6, 6, 0] }),
+    part('Çimen', [[0, 82, 160, 5]]),
+    part('Toprak', [[0, 87, 160, 13]], { tile: [10, 7, 5] }),
+    ...zombie(6, 18, 2),
+    ...skeleton(50, 18, 2),
+    ...spider(94, 56, 2),
+  ] },
+  'Hayvan Çiftliği': { bg: 'Gökyüzü', parts: [
+    part('Güneş', [[142, 6, 12, 12]]),
+    part('Bulutlar', [[12, 10, 24, 5], [17, 6, 12, 4], [80, 18, 22, 5], [86, 14, 10, 4]]),
+    part('Çit', [[2, 56, 3, 20], [30, 56, 3, 20], [58, 56, 3, 20], [86, 56, 3, 20], [114, 56, 3, 20], [142, 56, 3, 20], [0, 60, 160, 3], [0, 68, 160, 3]]),
+    part('Çimen', [[0, 76, 160, 24]]),
+    ...cow(4, 40, 2),
+    ...sheep(56, 42, 2),
+    ...chicken(108, 40, 2),
+    part('Su yalağı', [[132, 66, 24, 12]]),
+    part('Su', [[134, 66, 20, 4]]),
+    part('Buğday', [[6, 86, 3, 10], [14, 86, 3, 10], [22, 86, 3, 10], [30, 86, 3, 10], [38, 86, 3, 10]]),
+    part('Çiçek sapları', [[78, 88, 2, 8], [112, 90, 2, 7], [148, 88, 2, 8]]),
+    part('Çiçekler', [[76, 84, 6, 5], [110, 86, 6, 5], [146, 84, 6, 5]]),
+  ] },
+  'Okyanus': { bg: 'Su', parts: [
+    part('Kum', [[0, 86, 160, 14]], { tile: [8, 7, 4] }),
+    part('Yosunlar', [[4, 54, 4, 32], [10, 66, 4, 20], [64, 60, 4, 26], [70, 72, 4, 14], [150, 48, 4, 38]], { split: true, tile: [4, 6, 0] }),
+    part('Mercanlar', [[52, 76, 4, 10], [48, 72, 4, 6], [56, 70, 4, 8], [96, 78, 12, 8], [98, 72, 3, 6], [104, 74, 3, 4]]),
+    part('Baloncuklar', [[58, 10, 4, 4], [64, 22, 3, 3], [60, 34, 5, 5], [140, 8, 4, 4], [146, 18, 3, 3]]),
+    ...squid(12, 10, 3),
+    ...fish(76, 14, 3, 'Büyük balık'),
+    ...fish(80, 52, 2, 'Küçük balık'),
+    part('Hazine sandığı', [[120, 66, 28, 20]]),
+    part('Hazine kapağı', [[120, 66, 28, 7]]),
+    part('Hazine kilidi', [[132, 70, 4, 7]]),
+  ] },
+  'Ender Ejderhası': { bg: 'End göğü', parts: [
+    part('End taşı', [[0, 86, 160, 14]], { tile: [9, 7, 4] }),
+    part('Obsidyen sütunlar', [[6, 34, 16, 52], [140, 46, 14, 40]], { split: true, tile: [8, 8, 0] }),
+    part('End kristali', [[9, 20, 10, 10], [142, 32, 10, 10]]),
+    part('Kristal ışığı', [[12, 23, 4, 4], [145, 35, 4, 4]]),
+    part('Kristal tabanı', [[11, 30, 6, 4], [144, 42, 6, 4]]),
+    part('Ejderha kanatları', [[30, 23, 34, 12], [30, 35, 24, 8], [30, 43, 12, 8], [96, 23, 34, 12], [106, 35, 24, 8], [118, 43, 12, 8]]),
+    part('Kanat kemikleri', [[28, 19, 38, 4], [94, 19, 38, 4]]),
+    part('Ejderha kuyruğu', [[76, 64, 8, 18], [78, 82, 12, 5]]),
+    part('Ejderha bacakları', [[64, 62, 10, 16], [86, 62, 10, 16]], { split: true }),
+    part('Ejderha pençeleri', [[62, 78, 14, 4], [84, 78, 14, 4]], { split: true }),
+    part('Ejderha gövdesi', [[64, 34, 32, 30]]),
+    part('Karın pulları', [[72, 40, 16, 4], [72, 47, 16, 4], [72, 54, 16, 4]]),
+    part('Ejderha kafası', [[68, 12, 24, 22]]),
+    part('Ejderha boynuzları', [[70, 4, 4, 8], [86, 4, 4, 8]]),
+    part('Ejderha gözleri', [[70, 18, 7, 3], [83, 18, 7, 3]]),
+    part('Ejderha ağzı', [[73, 25, 14, 9]]),
+    part('Ejderha burun delikleri', [[75, 27, 3, 2], [82, 27, 3, 2]]),
+  ] },
 };
 const COLORS = {
   'Kırmızı': '#e53935', 'Koyu kırmızı': '#7b2a2a', 'Turuncu': '#fb8c00', 'Sarı': '#fdd835',
@@ -269,6 +417,28 @@ const SAMPLE = {
   'Elindeki toprak blok': 'Kahverengi', 'Bloğun çimeni': 'Açık yeşil',
   'Ghast gövdesi': 'Beyaz', 'Ghast kolları': 'Beyaz', 'Ghast yüzü': 'Gri',
   'Ateş topu': 'Turuncu', 'Ateş topu alevi': 'Sarı',
+  'Gece göğü': 'Lacivert', 'Ay': 'Beyaz', 'Yıldızlar': 'Sarı',
+  'Zombi kafası': 'Yeşil', 'Zombi gözleri': 'Siyah', 'Zombi ağzı': 'Koyu yeşil', 'Zombi tişörtü': 'Turkuaz',
+  'Zombi kolları': 'Yeşil', 'Zombi pantolonu': 'Mor', 'Zombi ayakkabıları': 'Koyu gri',
+  'İskelet kafası': 'Gri', 'İskelet gözleri': 'Siyah', 'İskelet ağzı': 'Koyu gri', 'İskelet göğsü': 'Gri',
+  'Kaburga boşlukları': 'Koyu gri', 'İskelet kolları': 'Gri', 'İskelet bacakları': 'Gri', 'Yay': 'Kahverengi',
+  'Örümcek bacakları': 'Koyu kahverengi', 'Örümcek gövdesi': 'Koyu gri', 'Örümcek kafası': 'Koyu kahverengi', 'Örümcek gözleri': 'Kırmızı',
+  'İnek gövdesi': 'Koyu kahverengi', 'İnek lekeleri': 'Beyaz', 'İnek ayakları': 'Koyu kahverengi', 'İnek kafası': 'Koyu kahverengi',
+  'Boynuzlar': 'Gri', 'İnek gözleri': 'Siyah', 'İnek burnu': 'Gri', 'İnek burun delikleri': 'Siyah',
+  'Koyun yünü': 'Beyaz', 'Koyun ayakları': 'Ten', 'Koyun yüzü': 'Ten', 'Koyun gözleri': 'Siyah', 'Koyun ağzı': 'Koyu pembe',
+  'Tavuk gövdesi': 'Beyaz', 'Tavuk kanatları': 'Gri', 'Tavuk kafası': 'Beyaz', 'Tavuk gözleri': 'Siyah',
+  'Tavuk gagası': 'Turuncu', 'Tavuk gerdanı': 'Kırmızı', 'Tavuk bacakları': 'Sarı',
+  'Su yalağı': 'Kahverengi', 'Su': 'Mavi', 'Buğday': 'Sarı',
+  'Kum': 'Sarı', 'Yosunlar': 'Koyu yeşil', 'Mercanlar': 'Koyu pembe', 'Baloncuklar': 'Gök mavisi',
+  'Mürekkep balığı gövdesi': 'Lacivert', 'Mürekkep balığı kolları': 'Lacivert', 'Mürekkep balığı gözleri': 'Beyaz', 'Mürekkep balığı ağzı': 'Koyu kırmızı',
+  'Büyük balık gövdesi': 'Turuncu', 'Büyük balık kuyruğu': 'Turuncu', 'Büyük balık şeritleri': 'Beyaz', 'Büyük balık gözü': 'Siyah',
+  'Küçük balık gövdesi': 'Sarı', 'Küçük balık kuyruğu': 'Kırmızı', 'Küçük balık şeritleri': 'Kırmızı', 'Küçük balık gözü': 'Siyah',
+  'Hazine sandığı': 'Kahverengi', 'Hazine kapağı': 'Koyu kahverengi', 'Hazine kilidi': 'Sarı',
+  'End göğü': 'Koyu mor', 'End taşı': 'Sarı', 'Obsidyen sütunlar': 'Siyah', 'End kristali': 'Pembe', 'Kristal ışığı': 'Beyaz',
+  'Kristal tabanı': 'Gri', 'Ejderha kanatları': 'Koyu gri', 'Kanat kemikleri': 'Gri', 'Ejderha kuyruğu': 'Siyah',
+  'Ejderha bacakları': 'Siyah', 'Ejderha pençeleri': 'Gri', 'Ejderha gövdesi': 'Siyah', 'Karın pulları': 'Koyu gri',
+  'Ejderha kafası': 'Siyah', 'Ejderha boynuzları': 'Gri', 'Ejderha gözleri': 'Açık mor', 'Ejderha ağzı': 'Koyu gri',
+  'Ejderha burun delikleri': 'Mor',
 };
 const sampleOf = name => SAMPLE[name.replace('Küçük creeper', 'Creeper')];
 
@@ -375,6 +545,23 @@ function smallTarget(grid, x, y, selected) {
 }
 
 const $ = id => document.getElementById(id);
+// Otomatik kayıt: her resmin boyası cihazın hafızasında tutulur.
+const saveKey = title => 'boyama:' + title;
+function save(title, canvas) {
+  try {
+    localStorage.setItem(saveKey(title), canvas.toDataURL());
+  } catch {
+    $('selected').textContent = 'Kaydedilemedi: cihaz hafızası dolu ya da kayıt kapalı.';
+  }
+}
+function load(title, canvas) {
+  let data;
+  try { data = localStorage.getItem(saveKey(title)); } catch { return; }
+  if (!data) return;
+  const img = new Image();
+  img.onload = () => canvas.getContext('2d').drawImage(img, 0, 0);
+  img.src = data;
+}
 let zoom = null; // yakınlaştırılmışsa { part, k }
 let color = COLORS['Kırmızı'], erasing = false, current, active, last;
 
@@ -418,7 +605,7 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   const layer = document.createElement('div');
   layer.className = 'layer';
   layer.append(canvas, svg);
-  const picture = { layer, sample, canvas, svg, grid, mark, names, id: null, clip: null };
+  const picture = { title, layer, sample, canvas, svg, grid, mark, names, id: null, clip: null };
   canvas.onpointerdown = e => {
     e.preventDefault();
     const p = point(e);
@@ -442,7 +629,9 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
     draw(p);
   };
   canvas.onpointermove = e => { if (e.pointerId === active && canvas.hasPointerCapture(active)) draw(point(e)); };
-  canvas.onpointerup = e => { if (e.pointerId === active) zoomOutIfDone(); };
+  canvas.onpointerup = e => { save(title, canvas); if (e.pointerId === active) zoomOutIfDone(); };
+  canvas.onpointercancel = () => save(title, canvas);
+  load(title, canvas);
   addButton('pictures', title, b => {
     press(b, [...$('pictures').children]);
     current = picture;
@@ -548,6 +737,7 @@ let armed;
 $('clear').onclick = () => {
   if (armed) {
     current.canvas.getContext('2d').clearRect(0, 0, W * CELL, H * CELL);
+    save(current.title, current.canvas);
     disarm();
   } else {
     $('clear').textContent = '❗ Emin misin?';
@@ -567,6 +757,8 @@ document.onfullscreenchange = () => $('full').textContent = document.fullscreenE
 
 $('unzoom').onclick = zoomOut;
 $('sample').onclick = () => $('sample').classList.toggle('big');
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
 $('pictures').firstChild.click();
 $('pencils').firstChild.click();
