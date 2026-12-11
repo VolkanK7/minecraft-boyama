@@ -17,7 +17,9 @@
   #size { width: 150px; height: 44px; vertical-align: middle; }
   button[aria-pressed="true"] { background: #fff; border-color: #fff; outline: 3px solid #000; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
-  .owner { font: 700 5px system-ui, sans-serif; text-anchor: end; fill: #222; stroke: #fff; stroke-width: 1.4; paint-order: stroke; }
+  .owner { margin: 0; text-align: center; line-height: 1.15; font-size: clamp(28px, 6vmin, 64px); letter-spacing: 3px;
+    font-family: 'Arial Black', system-ui, sans-serif; font-weight: 900; color: #ffd83d;
+    -webkit-text-stroke: 6px #4a2a0a; paint-order: stroke fill; text-shadow: 0 4px 0 #b36b00, 0 8px 0 rgb(0 0 0 / .25); padding-bottom: 6px; }
   #selected { font-weight: 600; font-size: 14px; text-align: center; }
   main { flex: 1; min-height: 0; display: flex; gap: 6px; }
   #stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
@@ -57,6 +59,7 @@
   <button id="clear">🗑️ Temizle</button>
   <button id="full">⛶ Tam ekran</button>
 </div>
+<h1 class="owner">⭐ Kuzey Karakuş ⭐</h1>
 <div id="selected" role="status"></div>
 <main>
   <div id="pencils"></div>
@@ -399,12 +402,7 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   lines.setAttribute('d', outline(keys));
   lines.setAttribute('class', 'lines');
   mark.setAttribute('class', 'mark');
-  const owner = svgEl('text');
-  owner.textContent = 'Kuzey Karakuş';
-  owner.setAttribute('class', 'owner');
-  owner.setAttribute('x', W - 2);
-  owner.setAttribute('y', H - 2);
-  svg.append(lines, mark, owner);
+  svg.append(lines, mark);
   const sample = document.createElement('canvas');
   sample.width = canvas.width;
   sample.height = canvas.height;
