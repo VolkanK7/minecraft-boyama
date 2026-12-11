@@ -481,8 +481,11 @@ function showSelection() {
     : `Seçili: ${current.names[current.id]}. Örnekteki renk: ${sampleOf(current.names[current.id])}.`;
 }
 
+// Hafif yakınlaştırma: parça küçüldükçe artar, çevresi görünür kalsın diye 1.5-3 arası.
+const zoomLevel = part => Math.min(3, Math.max(1.5, 18 / Math.max(part.w, part.h)));
+console.assert(zoomLevel({ w: 3, h: 2 }) === 3 && zoomLevel({ w: 9, h: 4 }) === 2 && zoomLevel({ w: 14, h: 14 }) === 1.5, 'zoom bozuk');
 function zoomTo(part) {
-  const k = Math.min(8, W / (part.w + 8), H / (part.h + 8));
+  const k = zoomLevel(part);
   const clamp = (v, size) => Math.min(0, Math.max(size - size * k, v));
   const tx = clamp(W / 2 - (part.x0 + part.w / 2) * k, W), ty = clamp(H / 2 - (part.y0 + part.h / 2) * k, H);
   zoom = { part, k };
