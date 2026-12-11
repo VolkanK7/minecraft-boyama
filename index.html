@@ -333,7 +333,7 @@ for (const [title, { parts }] of Object.entries(PICTURES)) {
 }
 
 const $ = id => document.getElementById(id);
-let color = COLORS['Kırmızı'], erasing = false, current, last;
+let color = COLORS['Kırmızı'], erasing = false, current, active, last;
 
 function addButton(parent, label, onClick) {
   const b = document.createElement('button');
@@ -374,18 +374,19 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   sctx.stroke(new Path2D(outline(keys)));
   const picture = { sample, canvas, svg, grid, mark, names, id: null, clip: null };
   canvas.onpointerdown = e => {
-    // İlk parmak/kalem dışındakiler (avuç içi) yok sayılır.
-    if (!e.isPrimary) return;
+    e.preventDefault();
     const p = point(e);
     const x = Math.min(W - 1, Math.max(0, Math.floor(p[0] / CELL)));
     const y = Math.min(H - 1, Math.max(0, Math.floor(p[1] / CELL)));
-    // İlk dokunuş parçayı seçer; boyama sadece seçili parçanın üstünde başlar.
-    if (grid[y][x] !== picture.id) return select(picture, grid[y][x]);
-    canvas.setPointerCapture(e.pointerId);
+    // Dokunulan parça seçilir ve aynı dokunuşla boyanır; boya o parçanın dışına taşmaz.
+    if (grid[y][x] !== picture.id) select(picture, grid[y][x]);
+    // En son dokunan parmak çizer: ekrana yaslanan avuç içi sonraki dokunuşları engellemez.
+    active = e.pointerId;
+    canvas.setPointerCapture(active);
     last = p;
     draw(p);
   };
-  canvas.onpointermove = e => { if (e.isPrimary && canvas.hasPointerCapture(e.pointerId)) draw(point(e)); };
+  canvas.onpointermove = e => { if (e.pointerId === active && canvas.hasPointerCapture(active)) draw(point(e)); };
   addButton('pictures', title, b => {
     press(b, [...$('pictures').children]);
     current = picture;
@@ -410,7 +411,7 @@ function select(picture, id) {
 }
 function showSelection() {
   $('selected').textContent = current.id === null
-    ? 'Önce boyamak istediğin parçaya dokun.'
+    ? 'Boyamak istediğin parçaya dokunup sürükle.'
     : `Seçili: ${current.names[current.id]}. Örnekteki renk: ${sampleOf(current.names[current.id])}.`;
 }
 
