@@ -74,7 +74,10 @@
   #pictures button { padding: 8px; font-size: 18px; }
   #pictures canvas { display: block; width: 100%; margin-bottom: 4px; border-radius: 8px; }
   #party { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
-  #party b { position: absolute; inset: 40% 0 auto; text-align: center; font: 900 clamp(36px, 10vmin, 90px) 'Arial Black', system-ui, sans-serif; color: #ffd83d; -webkit-text-stroke: 8px #4a2a0a; paint-order: stroke fill; }
+  /* Kutlama yazısı resmi kapatmasın: üstte, isim yazısının yerinde çıkar. */
+  #party b { position: absolute; inset: calc(env(safe-area-inset-top) + 8px) 0 auto; width: max-content; max-width: 94%; margin: 0 auto; padding: 4px 20px; border-radius: 18px; background: #fff; border: 3px solid #4a2a0a; text-align: center; font: 900 clamp(26px, 6vmin, 56px) 'Arial Black', system-ui, sans-serif; color: #ffd83d; -webkit-text-stroke: 6px #4a2a0a; paint-order: stroke fill; }
+  body:has(#party b) .owner { visibility: hidden; }
+  @media (pointer: coarse) { #party b { top: calc(env(safe-area-inset-top) + 30px); } }
   #party span { position: absolute; top: -10%; font-size: 34px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(125vh) rotate(360deg); } }
   /* tablet: üstteki sistem çubuğu başlığı bulanıklaştırmasın */
