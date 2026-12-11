@@ -70,6 +70,11 @@
   #party b { position: absolute; inset: 40% 0 auto; text-align: center; font: 900 clamp(36px, 10vmin, 90px) 'Arial Black', system-ui, sans-serif; color: #ffd83d; -webkit-text-stroke: 8px #4a2a0a; paint-order: stroke fill; }
   #party span { position: absolute; top: -10%; font-size: 34px; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(125vh) rotate(360deg); } }
+  /* tablet: üstteki sistem çubuğu başlığı bulanıklaştırmasın */
+  @media (pointer: coarse) {
+    body, #gallery { padding-top: calc(env(safe-area-inset-top, 0px) + 30px); }
+    #menu { top: calc(env(safe-area-inset-top, 0px) + 92px); }
+  }
   /* dik ekran: örnek ve araçlar resmin altında, kalemler en altta */
   @media (orientation: portrait) {
     main { flex-direction: column; }
