@@ -17,6 +17,7 @@
   #size { width: 150px; height: 44px; vertical-align: middle; }
   button[aria-pressed="true"] { background: #fff; border-color: #fff; outline: 3px solid #000; }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+  .owner { font: 700 5px system-ui, sans-serif; text-anchor: end; fill: #222; stroke: #fff; stroke-width: 1.4; paint-order: stroke; }
   #selected { font-weight: 600; font-size: 14px; text-align: center; }
   main { flex: 1; min-height: 0; display: flex; gap: 6px; }
   #stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
@@ -359,7 +360,12 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   lines.setAttribute('d', outline(keys));
   lines.setAttribute('class', 'lines');
   mark.setAttribute('class', 'mark');
-  svg.append(lines, mark);
+  const owner = svgEl('text');
+  owner.textContent = 'Kuzey Karakuş';
+  owner.setAttribute('class', 'owner');
+  owner.setAttribute('x', W - 2);
+  owner.setAttribute('y', H - 2);
+  svg.append(lines, mark, owner);
   const sample = document.createElement('canvas');
   sample.width = canvas.width;
   sample.height = canvas.height;
@@ -392,6 +398,7 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
     current = picture;
     $('board').replaceChildren(canvas, svg);
     $('sample').replaceChildren('Örnek (büyütmek için dokun)', sample);
+    pickSampleColor();
     showSelection();
   });
 }
@@ -407,7 +414,15 @@ function select(picture, id) {
     }
   });
   picture.mark.setAttribute('d', outline(picture.grid, v => v === id ? 1 : 0, 0));
+  pickSampleColor();
   showSelection();
+}
+// Seçili parçanın örnek rengini kaleme alır; silgi açıksa dokunmaz.
+function pickSampleColor() {
+  if (erasing || current.id === null) return;
+  const name = sampleOf(current.names[current.id]);
+  color = COLORS[name];
+  press($('pencils').children[Object.keys(COLORS).indexOf(name)], tools());
 }
 function showSelection() {
   $('selected').textContent = current.id === null
