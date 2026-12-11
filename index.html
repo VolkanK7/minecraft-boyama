@@ -316,6 +316,121 @@ function fish(ox, oy, s, title) {
 }
 
 // bg: boşta kalan yer
+function wolf(ox, oy, s, t = 'Kurt') {
+  const p = at(ox, oy, s);
+  return [
+    p(t + ' gövdesi', [[8, 4, 13, 8]]), p(t + ' kuyruğu', [[21, 3, 3, 7]]), p(t + ' ayakları', [[9, 12, 3, 5], [17, 12, 3, 5]]),
+    p(t + ' tasması', [[9, 4, 2, 8]]), p(t + ' kulakları', [[1, 0, 2, 2], [6, 0, 2, 2]]), p(t + ' kafası', [[0, 2, 9, 8]]),
+    p(t + ' gözleri', [[1, 4, 2, 2], [6, 4, 2, 2]]), p(t + ' ağzı', [[2, 7, 5, 3]]), p(t + ' burnu', [[3, 7, 3, 1]]),
+  ];
+}
+function cat(ox, oy, s, t = 'Kedi') {
+  const p = at(ox, oy, s);
+  return [
+    p(t + ' gövdesi', [[6, 7, 12, 6]]), p(t + ' çizgileri', [[10, 7, 2, 6], [14, 7, 2, 6]]), p(t + ' kuyruğu', [[18, 1, 2, 9]]),
+    p(t + ' ayakları', [[7, 13, 2, 4], [15, 13, 2, 4]]), p(t + ' kulakları', [[0, 0, 2, 2], [6, 0, 2, 2]]), p(t + ' kafası', [[0, 2, 8, 7]]),
+    p(t + ' gözleri', [[1, 4, 2, 2], [5, 4, 2, 2]]), p(t + ' burnu', [[3, 6, 2, 1]]),
+  ];
+}
+function slime(ox, oy, s, t = 'Balçık') {
+  const p = at(ox, oy, s);
+  return [p(t + ' gövdesi', [[0, 0, 14, 14]]), p(t + ' gözleri', [[2, 4, 3, 3], [9, 4, 3, 3]]), p(t + ' ağzı', [[6, 9, 3, 2]])];
+}
+function golem(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Golem gövdesi', [[5, 9, 16, 11]]), p('Golem beli', [[9, 20, 8, 3]]), p('Golem kolları', [[2, 9, 3, 19], [21, 9, 3, 19]]),
+    p('Golem bacakları', [[8, 23, 4, 10], [14, 23, 4, 10]]), p('Golem sarmaşığı', [[6, 11, 2, 6], [17, 15, 4, 2], [9, 25, 2, 4]]),
+    p('Golem kafası', [[9, 0, 8, 9]]), p('Golem gözleri', [[10, 4, 2, 1], [14, 4, 2, 1]]), p('Golem burnu', [[12, 5, 2, 6]]),
+  ];
+}
+function snowman(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Kardan gövdesi', [[2, 18, 12, 10], [3, 11, 10, 7]], { split: true }), p('Kardan kolları', [[0, 13, 3, 2], [13, 13, 3, 2]]),
+    p('Kardan düğmeleri', [[7, 13, 2, 1], [7, 16, 2, 1], [7, 21, 2, 2]]), p('Kardan kafası', [[3, 1, 10, 10]]),
+    p('Kardan sapı', [[7, 0, 2, 1]]), p('Kardan gözleri', [[5, 4, 2, 2], [9, 4, 2, 2]]), p('Kardan ağzı', [[5, 8, 6, 1]]),
+  ];
+}
+function witch(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Cadı elbisesi', [[3, 15, 10, 12]]), p('Cadı kolları', [[1, 16, 2, 8], [13, 16, 2, 8]]), p('Cadı ayakları', [[4, 27, 3, 2], [9, 27, 3, 2]]),
+    p('Cadı kafası', [[4, 8, 8, 7]]), p('Cadı gözleri', [[5, 10, 2, 1], [9, 10, 2, 1]]), p('Cadı burnu', [[7, 11, 2, 4]]),
+    p('Cadı şapkası', [[6, 0, 3, 3], [5, 3, 6, 3], [1, 6, 14, 2]]), p('Cadı şapka bandı', [[5, 5, 6, 1]]),
+  ];
+}
+function alex(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Alex yüzü', [[5, 3, 7, 6]]), p('Alex saçı', [[3, 0, 10, 3], [3, 3, 2, 9]]), p('Alex gözleri', [[6, 5, 1, 1], [10, 5, 1, 1]]),
+    p('Alex ağzı', [[7, 7, 3, 1]]), p('Alex tişörtü', [[4, 9, 8, 11]]), p('Alex kolları', [[1, 9, 3, 11], [12, 9, 3, 11]]),
+    p('Alex pantolonu', [[4, 20, 4, 9], [8, 20, 4, 9]], { split: true }), p('Alex botları', [[4, 29, 4, 3], [8, 29, 4, 3]], { split: true }),
+  ];
+}
+function horse(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('At gövdesi', [[8, 11, 18, 9]]), p('At boynu', [[5, 6, 6, 8]]), p('At yelesi', [[10, 3, 2, 10]]), p('At kuyruğu', [[26, 11, 3, 11]]),
+    p('At ayakları', [[9, 20, 3, 8], [21, 20, 3, 8]]), p('At semeri', [[14, 11, 7, 5]]), p('At kulakları', [[6, 0, 2, 2]]),
+    p('At kafası', [[0, 2, 9, 6]]), p('At gözü', [[4, 3, 2, 2]]), p('At burnu', [[0, 5, 2, 3]]),
+  ];
+}
+function blaze(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Alev çubukları', [[0, 6, 2, 9], [14, 6, 2, 9], [3, 11, 2, 9], [11, 11, 2, 9], [7, 14, 2, 9]]),
+    p('Alev kafası', [[4, 0, 8, 9]]), p('Alev gözleri', [[5, 3, 2, 2], [9, 3, 2, 2]]), p('Alev ağzı', [[6, 7, 4, 1]]),
+  ];
+}
+function bee(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Arı kanatları', [[4, 0, 4, 4], [10, 0, 4, 4]]), p('Arı gövdesi', [[2, 4, 14, 8]]), p('Arı çizgileri', [[8, 4, 2, 8], [12, 4, 2, 8]]),
+    p('Arı gözü', [[3, 6, 2, 3]]), p('Arı iğnesi', [[16, 7, 2, 2]]), p('Arı bacakları', [[5, 12, 1, 2], [9, 12, 1, 2], [13, 12, 1, 2]]),
+  ];
+}
+function panda(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Panda gövdesi', [[9, 8, 15, 11]]), p('Panda omzu', [[13, 8, 4, 11]]), p('Panda ayakları', [[9, 19, 5, 4], [19, 19, 5, 4]]),
+    p('Panda kulakları', [[0, 0, 3, 3], [9, 0, 3, 3]]), p('Panda kafası', [[0, 2, 12, 10]]), p('Panda göz halkaları', [[1, 5, 3, 4], [8, 5, 3, 4]]),
+    p('Panda gözleri', [[2, 6, 1, 2], [9, 6, 1, 2]]), p('Panda burnu', [[5, 8, 2, 2]]),
+  ];
+}
+function turtle(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Kaplumbağa kabuğu', [[5, 0, 14, 8]]), p('Kaplumbağa desenleri', [[7, 2, 3, 3], [11, 2, 3, 3], [15, 2, 3, 3]]),
+    p('Kaplumbağa yüzgeçleri', [[4, 8, 5, 3], [15, 8, 5, 3]]), p('Kaplumbağa kafası', [[0, 3, 6, 6]]), p('Kaplumbağa gözü', [[1, 4, 2, 2]]),
+  ];
+}
+function dolphin(ox, oy, s) {
+  const p = at(ox, oy, s);
+  return [
+    p('Yunus gövdesi', [[4, 4, 18, 7]]), p('Yunus karnı', [[5, 9, 15, 2]]), p('Yunus burnu', [[0, 7, 5, 3]]),
+    p('Yunus yüzgeçleri', [[11, 0, 4, 4], [10, 11, 4, 3]]), p('Yunus kuyruğu', [[22, 5, 3, 4], [25, 2, 3, 10]]), p('Yunus gözü', [[6, 6, 2, 2]]),
+  ];
+}
+function parrot(ox, oy, s, t = 'Papağan') {
+  const p = at(ox, oy, s);
+  return [
+    p(t + ' gövdesi', [[3, 6, 8, 9]]), p(t + ' kanadı', [[7, 7, 5, 7]]), p(t + ' kuyruğu', [[9, 15, 3, 6]]), p(t + ' ayakları', [[4, 15, 2, 2]]),
+    p(t + ' kafası', [[2, 0, 7, 6]]), p(t + ' gagası', [[0, 2, 3, 3]]), p(t + ' gözü', [[4, 2, 2, 2]]),
+  ];
+}
+
+// ---- sahne dekorları
+const sun = () => part('Güneş', [[142, 6, 12, 12]]);
+const clouds = () => part('Bulutlar', [[18, 10, 24, 5], [23, 6, 12, 4], [92, 16, 22, 5], [98, 12, 10, 4]]);
+const ground = () => [part('Çimen', [[0, 82, 160, 5]]), part('Toprak', [[0, 87, 160, 13]], { tile: [10, 7, 5] })];
+const trees = (xs, leaf = 'Yapraklar') => [
+  part('Ağaç gövdesi', xs.map(x => [x + 8, 50, 7, 32]), { tile: [4, 7, 0], split: true }),
+  part(leaf, xs.flatMap(x => [[x, 32, 23, 20], [x + 5, 25, 13, 7]]), { tile: [6, 6, 0] }),
+];
+const flowers = (xs, y = 92) => [part('Çiçek sapları', xs.map(x => [x + 2, y, 2, 7])), part('Çiçekler', xs.map(x => [x, y - 4, 6, 5]))];
+const squares = (name, list, size) => part(name, list.map(([x, y]) => [x, y, size, size]));
+
 const PICTURES = {
   'Creeper Baskını': { bg: 'Gökyüzü', parts: [
     part('Güneş', [[8, 6, 14, 14]]),
@@ -444,6 +559,107 @@ const PICTURES = {
     part('Ejderha ağzı', [[73, 25, 14, 9]]),
     part('Ejderha burun delikleri', [[75, 27, 3, 2], [82, 27, 3, 2]]),
   ] },
+  'Kurtlar Ormanı': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), ...trees([2, 134]), ...ground(), ...flowers([40, 118], 90),
+    ...wolf(30, 48, 2), ...wolf(92, 65, 1, 'Yavru'),
+  ] },
+  'Kediler': { bg: 'Oda duvarı', parts: [
+    part('Zemin', [[0, 80, 160, 20]], { tile: [14, 7, 7] }), part('Pencere', [[60, 8, 40, 30]]), part('Pencere camı', [[64, 12, 14, 22], [82, 12, 14, 22]]),
+    part('Halı', [[10, 80, 140, 10]]), part('Yatak', [[118, 66, 36, 14]]), part('Yastık', [[142, 60, 12, 8]]),
+    ...cat(14, 46, 2), ...cat(70, 46, 2, 'Minik kedi'), part('Yumak', [[58, 72, 9, 9]]),
+  ] },
+  'Balçık Bataklığı': { bg: 'Gece göğü', parts: [
+    part('Ay', [[138, 6, 14, 14]]), ...trees([128], 'Bataklık yaprakları'), part('Bataklık suyu', [[0, 82, 160, 18]]),
+    part('Nilüferler', [[6, 90, 14, 3], [56, 93, 16, 3], [108, 89, 14, 3]]),
+    ...slime(8, 54, 2), ...slime(52, 68, 1, 'Küçük balçık'), ...slime(82, 54, 2, 'Koca balçık'),
+    part('Mantar sapları', [[42, 74, 4, 8], [118, 72, 5, 10]], { split: true }), part('Mantarlar', [[38, 68, 12, 6], [113, 66, 15, 6]]),
+  ] },
+  'Demir Golem': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), ...ground(),
+    part('Ev duvarı', [[104, 48, 50, 34]], { tile: [12, 6, 6] }), part('Çatı', [[100, 40, 58, 8], [108, 32, 42, 8]], { split: true }),
+    part('Kapı', [[124, 62, 12, 20]]), part('Pencere camı', [[109, 58, 10, 10], [140, 58, 10, 10]]),
+    ...golem(24, 16, 2), ...villager(70, 22, 2), ...flowers([8, 96]),
+  ] },
+  'Kardan Adamlar': { bg: 'Gece göğü', parts: [
+    part('Kar taneleri', [[8, 8, 3, 3], [34, 20, 3, 3], [60, 6, 3, 3], [80, 28, 3, 3], [102, 10, 3, 3], [124, 24, 3, 3], [150, 12, 3, 3]]),
+    part('Kar', [[0, 84, 160, 16]], { tile: [10, 8, 5] }),
+    part('Çam gövdesi', [[12, 72, 6, 12], [142, 72, 6, 12]], { split: true }),
+    part('Çam yaprakları', [[6, 62, 18, 10], [9, 52, 12, 10], [12, 44, 6, 8], [136, 62, 18, 10], [139, 52, 12, 10], [142, 44, 6, 8]]),
+    ...snowman(36, 28, 2), ...snowman(88, 28, 2),
+  ] },
+  'Cadının Evi': { bg: 'Gece göğü', parts: [
+    part('Ay', [[10, 6, 14, 14]]), part('Yıldızlar', [[44, 8, 2, 2], [70, 18, 2, 2], [96, 6, 2, 2], [150, 12, 2, 2]]),
+    part('Kulübe', [[100, 40, 54, 42]], { tile: [9, 7, 4] }), part('Çatı', [[94, 32, 66, 8], [106, 24, 42, 8]], { split: true }),
+    part('Pencere camı', [[108, 46, 12, 12], [136, 46, 12, 12]]), ...ground(),
+    ...witch(20, 24, 2), part('Kazan', [[60, 62, 28, 20]]), part('İksir', [[62, 58, 24, 6]]),
+    part('İksir köpükleri', [[66, 48, 4, 4], [76, 42, 5, 5], [72, 32, 3, 3]]), ...cat(122, 65, 1, 'Kara kedi'),
+  ] },
+  'Alex ve Atı': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), part('Çit', [[4, 56, 3, 26], [32, 56, 3, 26], [128, 56, 3, 26], [154, 56, 3, 26], [0, 62, 160, 3], [0, 72, 160, 3]]),
+    ...ground(), ...alex(24, 18, 2), ...horse(74, 26, 2), ...flowers([8, 64, 146], 90),
+  ] },
+  'Alev Ruhları': { bg: 'Nether havası', parts: [
+    part('Netherrack zemin', [[0, 84, 160, 16]], { tile: [9, 7, 4] }), part('Lav', [[16, 90, 30, 10], [100, 88, 40, 12]]),
+    part('Nether sütunları', [[2, 20, 14, 64], [144, 30, 14, 54]], { split: true, tile: [7, 7, 0] }),
+    part('Işık taşı', [[60, 0, 24, 8], [66, 8, 12, 5]], { tile: [4, 4, 0] }),
+    ...blaze(24, 30, 2), ...blaze(66, 16, 2), ...blaze(108, 36, 2),
+  ] },
+  'Arı Bahçesi': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), ...trees([126]), part('Arı kovanı', [[136, 52, 14, 14]]), part('Kovan deliği', [[141, 58, 4, 4]]), ...ground(),
+    ...bee(14, 24, 2), ...bee(72, 44, 2), ...bee(68, 4, 1), ...flowers([10, 32, 54, 76, 98, 118], 76),
+  ] },
+  'Panda Ormanı': { bg: 'Gökyüzü', parts: [
+    sun(), part('Bambular', [[6, 14, 5, 68], [20, 28, 5, 54], [138, 20, 5, 62], [151, 36, 5, 46]], { split: true, tile: [6, 9, 0] }),
+    part('Bambu yaprakları', [[11, 18, 9, 4], [25, 34, 9, 4], [129, 26, 9, 4], [143, 42, 8, 4]]),
+    ...ground(), ...panda(34, 36, 2), ...panda(96, 59, 1), ...flowers([124], 88),
+  ] },
+  'Kaplumbağa Sahili': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), part('Deniz', [[0, 52, 160, 22]]), part('Dalgalar', [[10, 56, 18, 3], [60, 62, 22, 3], [118, 55, 20, 3]]),
+    part('Kumsal', [[0, 74, 160, 26]], { tile: [10, 8, 5] }), part('Palmiye gövdesi', [[138, 38, 6, 40]], { tile: [6, 6, 0] }),
+    part('Palmiye yaprakları', [[124, 30, 16, 8], [142, 30, 16, 8], [132, 24, 18, 8], [120, 38, 8, 6], [152, 38, 8, 6]]),
+    ...turtle(14, 70, 2), ...turtle(84, 76, 2), part('Yumurtalar', [[66, 80, 5, 6], [73, 82, 5, 6]], { split: true }),
+    part('Deniz yıldızı', [[138, 90, 10, 3], [141, 87, 4, 9]]),
+  ] },
+  'Yunuslar': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), part('Deniz', [[0, 66, 160, 34]], { tile: [20, 9, 10] }),
+    ...dolphin(8, 32, 2),
+    part('Tekne', [[92, 58, 50, 6], [98, 64, 38, 8]]), part('Direk', [[116, 24, 3, 34]]), part('Yelken', [[119, 30, 22, 22]]), part('Bayrak', [[104, 24, 12, 8]]),
+    part('Martılar', [[60, 18, 8, 2], [70, 24, 8, 2]], { split: true }),
+  ] },
+  'Papağan Adası': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), part('Deniz', [[0, 80, 160, 20]]), part('Kumsal', [[14, 78, 132, 10]]),
+    ...trees([4, 132]), part('Dal', [[27, 54, 105, 4]]),
+    ...parrot(44, 24, 2), ...parrot(92, 24, 2, 'Muhabbet'),
+  ] },
+  'Kale': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), ...ground(),
+    part('Kale duvarı', [[30, 46, 100, 36]], { tile: [10, 6, 5] }),
+    part('Kuleler', [[10, 30, 24, 52], [126, 30, 24, 52]], { split: true, tile: [8, 6, 4] }),
+    part('Burçlar', [[10, 24, 6, 6], [19, 24, 6, 6], [28, 24, 6, 6], [126, 24, 6, 6], [135, 24, 6, 6], [144, 24, 6, 6], [40, 40, 8, 6], [60, 40, 8, 6], [92, 40, 8, 6], [112, 40, 8, 6]]),
+    part('Bayrak direkleri', [[20, 6, 2, 18], [138, 6, 2, 18]]), part('Bayraklar', [[22, 6, 14, 9], [140, 6, 14, 9]], { split: true }),
+    part('Kale kapısı', [[68, 58, 24, 24]]), part('Kale pencereleri', [[18, 42, 8, 10], [134, 42, 8, 10], [44, 54, 8, 10], [108, 54, 8, 10]]),
+  ] },
+  'Maden Arabası': { bg: 'Mağara', parts: [
+    part('Taş duvar', [[0, 0, 160, 12], [0, 12, 10, 70], [150, 12, 10, 70]], { tile: [10, 8, 5] }),
+    part('Zemin', [[0, 82, 160, 18]], { tile: [12, 9, 6] }), part('Traversler', Array.from({ length: 10 }, (_, i) => [4 + i * 16, 80, 6, 6])),
+    part('Raylar', [[0, 78, 160, 3]]), squares('Elmaslar', [[16, 20], [130, 34], [28, 50]], 6), squares('Altınlar', [[138, 18], [18, 36], [124, 56]], 6),
+    part('Meşale sapı', [[96, 24, 4, 14]]), part('Meşale ateşi', [[94, 16, 8, 8]]),
+    ...creeper(56, 24, 2), part('Araba', [[44, 56, 40, 18]]), part('Tekerlekler', [[46, 74, 8, 6], [74, 74, 8, 6]]),
+  ] },
+  'Mantar Köyü': { bg: 'Gökyüzü', parts: [
+    sun(), clouds(), ...ground(),
+    part('Mantar sapları', [[16, 50, 16, 32], [124, 58, 14, 24]], { split: true }),
+    part('Mantarlar', [[2, 36, 44, 14], [10, 28, 28, 8], [112, 48, 38, 10], [118, 40, 26, 8]]),
+    part('Mantar benekleri', [[8, 40, 6, 5], [22, 31, 6, 5], [34, 42, 6, 5], [118, 50, 5, 4], [132, 43, 5, 4]]),
+    part('Kapı', [[19, 66, 10, 16]]), ...pig(56, 48, 2), ...flowers([42, 104, 150], 90),
+  ] },
+  'Doğum Günü': { bg: 'Oda duvarı', parts: [
+    part('Zemin', [[0, 84, 160, 16]], { tile: [14, 8, 7] }),
+    part('Balon ipleri', [[12, 26, 1, 30], [30, 18, 1, 34], [142, 24, 1, 30]], { split: true }), part('Balonlar', [[6, 10, 14, 16], [24, 3, 14, 15], [136, 8, 14, 16]], { split: true }),
+    part('Masa', [[50, 70, 60, 6], [56, 76, 5, 8], [99, 76, 5, 8]]), part('Pasta', [[62, 52, 36, 18]]), part('Krema', [[62, 52, 36, 5]]),
+    part('Mumlar', [[68, 42, 3, 10], [78, 42, 3, 10], [88, 42, 3, 10]]), part('Mum alevleri', [[67, 36, 5, 6], [77, 36, 5, 6], [87, 36, 5, 6]], { split: true }),
+    ...creeper(26, 32, 2), ...pig(112, 50, 2),
+  ] },
 };
 const COLORS = {
   'Kırmızı': '#e53935', 'Koyu kırmızı': '#7b2a2a', 'Turuncu': '#fb8c00', 'Sarı': '#fdd835',
@@ -484,7 +700,35 @@ const SAMPLE = {
   'Elindeki toprak blok': 'Kahverengi', 'Bloğun çimeni': 'Açık yeşil',
   'Ghast gövdesi': 'Beyaz', 'Ghast kolları': 'Beyaz', 'Ghast yüzü': 'Gri',
   'Ateş topu': 'Turuncu', 'Ateş topu alevi': 'Sarı',
-  'Gece göğü': 'Lacivert', 'Ay': 'Beyaz', 'Yıldızlar': 'Sarı',
+  'Gece göğü': 'Lacivert', 'Oda duvarı': 'Ten', 'Mağara': 'Koyu kahverengi',
+  'Kurt gövdesi': 'Gri', 'Kurt kuyruğu': 'Gri', 'Kurt ayakları': 'Gri', 'Kurt tasması': 'Kırmızı', 'Kurt kulakları': 'Koyu gri', 'Kurt kafası': 'Gri', 'Kurt gözleri': 'Siyah', 'Kurt ağzı': 'Beyaz', 'Kurt burnu': 'Siyah',
+  'Yavru gövdesi': 'Beyaz', 'Yavru kuyruğu': 'Beyaz', 'Yavru ayakları': 'Beyaz', 'Yavru tasması': 'Mavi', 'Yavru kulakları': 'Gri', 'Yavru kafası': 'Beyaz', 'Yavru gözleri': 'Siyah', 'Yavru ağzı': 'Gri', 'Yavru burnu': 'Siyah',
+  'Pencere': 'Kahverengi', 'Pencere camı': 'Gök mavisi', 'Halı': 'Kırmızı', 'Yatak': 'Mavi', 'Yastık': 'Beyaz', 'Yumak': 'Pembe',
+  'Kedi gövdesi': 'Turuncu', 'Kedi çizgileri': 'Koyu kırmızı', 'Kedi kuyruğu': 'Turuncu', 'Kedi ayakları': 'Beyaz', 'Kedi kulakları': 'Turuncu', 'Kedi kafası': 'Turuncu', 'Kedi gözleri': 'Yeşil', 'Kedi burnu': 'Pembe',
+  'Minik kedi gövdesi': 'Gri', 'Minik kedi çizgileri': 'Koyu gri', 'Minik kedi kuyruğu': 'Gri', 'Minik kedi ayakları': 'Beyaz', 'Minik kedi kulakları': 'Gri', 'Minik kedi kafası': 'Gri', 'Minik kedi gözleri': 'Mavi', 'Minik kedi burnu': 'Pembe',
+  'Kara kedi gövdesi': 'Siyah', 'Kara kedi çizgileri': 'Koyu gri', 'Kara kedi kuyruğu': 'Siyah', 'Kara kedi ayakları': 'Siyah', 'Kara kedi kulakları': 'Siyah', 'Kara kedi kafası': 'Siyah', 'Kara kedi gözleri': 'Sarı', 'Kara kedi burnu': 'Pembe',
+  'Bataklık yaprakları': 'Koyu yeşil', 'Bataklık suyu': 'Koyu yeşil', 'Nilüferler': 'Açık yeşil', 'Mantar sapları': 'Beyaz', 'Mantarlar': 'Kırmızı', 'Mantar benekleri': 'Beyaz',
+  'Balçık gövdesi': 'Açık yeşil', 'Balçık gözleri': 'Siyah', 'Balçık ağzı': 'Koyu yeşil', 'Küçük balçık gövdesi': 'Turkuaz', 'Küçük balçık gözleri': 'Siyah', 'Küçük balçık ağzı': 'Koyu yeşil',
+  'Koca balçık gövdesi': 'Yeşil', 'Koca balçık gözleri': 'Siyah', 'Koca balçık ağzı': 'Koyu yeşil',
+  'Golem gövdesi': 'Gri', 'Golem beli': 'Koyu gri', 'Golem kolları': 'Gri', 'Golem bacakları': 'Gri', 'Golem sarmaşığı': 'Yeşil', 'Golem kafası': 'Gri', 'Golem gözleri': 'Koyu kırmızı', 'Golem burnu': 'Koyu ten',
+  'Kar taneleri': 'Beyaz', 'Kar': 'Beyaz', 'Çam gövdesi': 'Koyu kahverengi', 'Çam yaprakları': 'Koyu yeşil',
+  'Kardan gövdesi': 'Beyaz', 'Kardan kolları': 'Kahverengi', 'Kardan düğmeleri': 'Siyah', 'Kardan kafası': 'Turuncu', 'Kardan sapı': 'Yeşil', 'Kardan gözleri': 'Siyah', 'Kardan ağzı': 'Koyu kahverengi',
+  'Kulübe': 'Kahverengi', 'Kazan': 'Koyu gri', 'İksir': 'Açık mor', 'İksir köpükleri': 'Pembe',
+  'Cadı elbisesi': 'Koyu mor', 'Cadı kolları': 'Mor', 'Cadı ayakları': 'Siyah', 'Cadı kafası': 'Ten', 'Cadı gözleri': 'Yeşil', 'Cadı burnu': 'Koyu ten', 'Cadı şapkası': 'Siyah', 'Cadı şapka bandı': 'Açık mor',
+  'Alex yüzü': 'Ten', 'Alex saçı': 'Turuncu', 'Alex gözleri': 'Yeşil', 'Alex ağzı': 'Koyu pembe', 'Alex tişörtü': 'Açık yeşil', 'Alex kolları': 'Ten', 'Alex pantolonu': 'Koyu kahverengi', 'Alex botları': 'Gri',
+  'At gövdesi': 'Kahverengi', 'At boynu': 'Kahverengi', 'At yelesi': 'Koyu kahverengi', 'At kuyruğu': 'Koyu kahverengi', 'At ayakları': 'Kahverengi', 'At semeri': 'Kırmızı', 'At kulakları': 'Kahverengi', 'At kafası': 'Kahverengi', 'At gözü': 'Siyah', 'At burnu': 'Koyu ten',
+  'Nether sütunları': 'Koyu kırmızı', 'Alev çubukları': 'Sarı', 'Alev kafası': 'Turuncu', 'Alev gözleri': 'Siyah', 'Alev ağzı': 'Koyu kahverengi',
+  'Arı kovanı': 'Sarı', 'Kovan deliği': 'Koyu kahverengi', 'Arı kanatları': 'Beyaz', 'Arı gövdesi': 'Sarı', 'Arı çizgileri': 'Koyu kahverengi', 'Arı gözü': 'Siyah', 'Arı iğnesi': 'Gri', 'Arı bacakları': 'Siyah',
+  'Bambular': 'Açık yeşil', 'Bambu yaprakları': 'Yeşil', 'Panda gövdesi': 'Beyaz', 'Panda omzu': 'Siyah', 'Panda ayakları': 'Siyah', 'Panda kulakları': 'Siyah', 'Panda kafası': 'Beyaz', 'Panda göz halkaları': 'Siyah', 'Panda gözleri': 'Beyaz', 'Panda burnu': 'Koyu gri',
+  'Deniz': 'Mavi', 'Dalgalar': 'Gök mavisi', 'Kumsal': 'Sarı', 'Palmiye gövdesi': 'Kahverengi', 'Palmiye yaprakları': 'Yeşil', 'Yumurtalar': 'Beyaz', 'Deniz yıldızı': 'Turuncu',
+  'Kaplumbağa kabuğu': 'Yeşil', 'Kaplumbağa desenleri': 'Koyu yeşil', 'Kaplumbağa yüzgeçleri': 'Açık yeşil', 'Kaplumbağa kafası': 'Açık yeşil', 'Kaplumbağa gözü': 'Siyah',
+  'Yunus gövdesi': 'Gri', 'Yunus karnı': 'Beyaz', 'Yunus burnu': 'Gri', 'Yunus yüzgeçleri': 'Koyu gri', 'Yunus kuyruğu': 'Koyu gri', 'Yunus gözü': 'Siyah',
+  'Tekne': 'Kahverengi', 'Direk': 'Koyu kahverengi', 'Yelken': 'Beyaz', 'Bayrak': 'Kırmızı', 'Martılar': 'Beyaz', 'Dal': 'Kahverengi',
+  'Papağan gövdesi': 'Kırmızı', 'Papağan kanadı': 'Mavi', 'Papağan kuyruğu': 'Sarı', 'Papağan ayakları': 'Koyu gri', 'Papağan kafası': 'Kırmızı', 'Papağan gagası': 'Koyu gri', 'Papağan gözü': 'Siyah',
+  'Muhabbet gövdesi': 'Açık yeşil', 'Muhabbet kanadı': 'Yeşil', 'Muhabbet kuyruğu': 'Turkuaz', 'Muhabbet ayakları': 'Koyu gri', 'Muhabbet kafası': 'Sarı', 'Muhabbet gagası': 'Turuncu', 'Muhabbet gözü': 'Siyah',
+  'Kale duvarı': 'Gri', 'Kuleler': 'Koyu gri', 'Burçlar': 'Gri', 'Bayrak direkleri': 'Koyu kahverengi', 'Bayraklar': 'Kırmızı', 'Kale kapısı': 'Koyu kahverengi', 'Kale pencereleri': 'Sarı',
+  'Traversler': 'Koyu kahverengi', 'Raylar': 'Gri', 'Araba': 'Koyu gri', 'Tekerlekler': 'Siyah',
+  'Balon ipleri': 'Koyu gri', 'Balonlar': 'Kırmızı', 'Masa': 'Kahverengi', 'Pasta': 'Pembe', 'Krema': 'Beyaz', 'Mumlar': 'Mavi', 'Mum alevleri': 'Turuncu', 'Ay': 'Beyaz', 'Yıldızlar': 'Sarı',
   'Zombi kafası': 'Yeşil', 'Zombi gözleri': 'Siyah', 'Zombi ağzı': 'Koyu yeşil', 'Zombi tişörtü': 'Turkuaz',
   'Zombi kolları': 'Yeşil', 'Zombi pantolonu': 'Mor', 'Zombi ayakkabıları': 'Koyu gri',
   'İskelet kafası': 'Gri', 'İskelet gözleri': 'Siyah', 'İskelet ağzı': 'Koyu gri', 'İskelet göğsü': 'Gri',
@@ -824,11 +1068,61 @@ function addScene(title, bg, parts, extra) {
   wire(picture);
   return picture;
 }
-for (const [title, { bg, parts }] of Object.entries(PICTURES)) addScene(title, bg, parts);
+// Tuvaller büyüktür: sahne ancak açılınca kurulur ve yalnız son ikisi hafızada kalır.
+const opened = new Map();
+function addCard(label, draw, make) {
+  const button = addButton('pictures', label, () => openScene(button, make));
+  const thumb = document.createElement('canvas');
+  thumb.width = 320;
+  thumb.height = 200;
+  draw(thumb.getContext('2d'));
+  button.prepend(thumb);
+  return button;
+}
+function drawThumb(ctx, bg, parts) {
+  const { grid, keys } = build(parts), names = [bg, ...parts.map(p => p.name)];
+  grid.forEach((row, y) => row.forEach((id, x) => {
+    ctx.fillStyle = shade(COLORS[sampleOf(names[id])], x, y);
+    ctx.fillRect(x * 2, y * 2, 2, 2);
+  }));
+  ctx.scale(2, 2);
+  ctx.lineWidth = .4;
+  ctx.stroke(new Path2D(outline(keys)));
+}
+function openScene(button, make) {
+  const picture = opened.get(button) ?? make();
+  picture.button = button;
+  opened.delete(button);
+  opened.set(button, picture);
+  if (opened.size > 2) opened.delete(opened.keys().next().value);
+  $('gallery').hidden = true;
+  press(button, [...$('pictures').children]);
+  stopShow();
+  current = picture;
+  $('photoPencil').hidden = !picture.photo;
+  if (picture.photo) {
+    color = 'foto';
+    press($('photoPencil'), [...$('pencils').children]);
+    if (tool === 'eraser' || tool === 'sticker') setTool('brush');
+  } else if (color === 'foto') {
+    color = COLORS['Kırmızı'];
+    press($('pencils').children[0], [...$('pencils').children]);
+  }
+  $('forget').hidden = !picture.photo;
+  $('board').replaceChildren(picture.layer);
+  zoomOut();
+  updateStars();
+  $('sample').hidden = !!picture.pixel;
+  if (picture.sample) $('sample').replaceChildren('Örnek (büyütmek için dokun)', picture.sample);
+  pickSampleColor();
+  showSelection();
+}
+for (const [title, { bg, parts }] of Object.entries(PICTURES))
+  addCard(title, ctx => drawThumb(ctx, bg, parts), () => addScene(title, bg, parts));
 
 // Kendi karakterini çiz: boş kare ızgara, dokunulan kare tamamen dolar.
 const SQUARE = 5 * CELL; // 32x20 kare
-{
+function addDrawing() {
   const title = 'Kendi Karakterim';
   const canvas = document.createElement('canvas');
   canvas.width = W * CELL;
@@ -845,8 +1139,18 @@ const SQUARE = 5 * CELL; // 32x20 kare
   const layer = document.createElement('div');
   layer.className = 'layer';
   layer.append(canvas, svg);
-  wire({ title, layer, canvas, svg, history: [], id: null, pixel: true });
+  const picture = { title, layer, canvas, svg, history: [], id: null, pixel: true };
+  wire(picture);
+  return picture;
 }
+addCard('Kendi Karakterim', ctx => {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, 320, 200);
+  ctx.font = '90px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('✏️', 160, 100);
+}, addDrawing);
 
 function wire(picture) {
   const { title, canvas, grid } = picture;
@@ -890,43 +1194,6 @@ function wire(picture) {
   canvas.onpointerup = finish;
   canvas.onpointercancel = finish;
   load(title, canvas, () => { if (picture === current) updateStars(); });
-  const button = picture.button = addButton('pictures', picture.label ?? title, b => {
-    $('gallery').hidden = true;
-    press(b, [...$('pictures').children]);
-    stopShow();
-    current = picture;
-    $('photoPencil').hidden = !picture.photo;
-    if (picture.photo) {
-      color = 'foto';
-      press($('photoPencil'), [...$('pencils').children]);
-      if (tool === 'eraser' || tool === 'sticker') setTool('brush');
-    } else if (color === 'foto') {
-      color = COLORS['Kırmızı'];
-      press($('pencils').children[0], [...$('pencils').children]);
-    }
-    $('forget').hidden = !picture.photo;
-    $('board').replaceChildren(picture.layer);
-    zoomOut();
-    updateStars();
-    $('sample').hidden = !!picture.pixel;
-    if (picture.sample) $('sample').replaceChildren('Örnek (büyütmek için dokun)', picture.sample);
-    pickSampleColor();
-    showSelection();
-  });
-  const thumb = document.createElement('canvas');
-  thumb.width = 320;
-  thumb.height = 200;
-  if (picture.sample) thumb.getContext('2d').drawImage(picture.sample, 0, 0, 320, 200);
-  else {
-    const t = thumb.getContext('2d');
-    t.fillStyle = '#fff';
-    t.fillRect(0, 0, 320, 200);
-    t.font = '90px serif';
-    t.textAlign = 'center';
-    t.textBaseline = 'middle';
-    t.fillText('✏️', 160, 100);
-  }
-  button.prepend(thumb);
 }
 
 // cells verilirse yalnız o hücreler dolar (silgide silinir), yoksa seçili parçanın tamamı.
@@ -1238,27 +1505,27 @@ function fitPhoto(img) {
   ctx.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
   return c.toDataURL('image/jpeg', .85);
 }
+function buildPhoto(id, img) {
+  const photoImage = newCanvas();
+  photoImage.getContext('2d').drawImage(img, 0, 0, photoImage.width, photoImage.height);
+  const cells = photoCells(photoImage), rects = new Map();
+  cells.forEach((color, i) => {
+    if (!rects.has(color)) rects.set(color, []);
+    rects.get(color).push([(i % COLS) * BLOCK, Math.floor(i / COLS) * BLOCK, BLOCK, BLOCK]);
+  });
+  const picture = addScene('Fotoğrafım ' + id, 'Beyaz', [...rects].map(([color, list]) => part(NAMES[color], list)),
+    { photo: id, photoImage });
+  picture.layer.classList.add('photo');
+  const sample = picture.sample.getContext('2d');
+  sample.setTransform(1, 0, 0, 1, 0, 0);
+  sample.drawImage(photoImage, 0, 0);
+  return picture;
+}
 function addPhotoScene({ id, image }) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onerror = reject;
-    img.onload = () => {
-      const photoImage = newCanvas();
-      photoImage.getContext('2d').drawImage(img, 0, 0, photoImage.width, photoImage.height);
-      const cells = photoCells(photoImage), rects = new Map();
-      cells.forEach((color, i) => {
-        if (!rects.has(color)) rects.set(color, []);
-        rects.get(color).push([(i % COLS) * BLOCK, Math.floor(i / COLS) * BLOCK, BLOCK, BLOCK]);
-      });
-      const picture = addScene('Fotoğrafım ' + id, 'Beyaz', [...rects].map(([color, list]) => part(NAMES[color], list)),
-        { photo: id, label: 'Fotoğrafım', photoImage });
-      picture.layer.classList.add('photo');
-      const sample = picture.sample.getContext('2d');
-      sample.setTransform(1, 0, 0, 1, 0, 0);
-      sample.drawImage(photoImage, 0, 0);
-      picture.button.querySelector('canvas').getContext('2d').drawImage(photoImage, 0, 0, 320, 200);
-      resolve(picture);
-    };
+    img.onload = () => resolve(addCard('Fotoğrafım', ctx => ctx.drawImage(img, 0, 0, 320, 200), () => buildPhoto(id, img)));
     img.src = image;
   });
 }
@@ -1281,7 +1548,7 @@ $('photo').onchange = () => {
     } catch {
       alert('Hafıza dolu ya da kayıt kapalı: fotoğraf uygulama kapanınca kaybolur.');
     }
-    (await addPhotoScene(scene)).button.click();
+    (await addPhotoScene(scene)).click();
   };
   img.src = url;
 };
@@ -1305,6 +1572,7 @@ $('forget').onclick = async () => {
     await dbDelete(saveKey(title));
   } catch { /* kayıt kapalıysa silinecek bir şey de yok */ }
   button.remove();
+  opened.delete(button);
   closeMenu();
   $('pictures').children[0].click();
   $('gallery').hidden = false;
@@ -1331,6 +1599,27 @@ const flee = t => { // creeper: yürür, şişer, patlar, geri gelir
 };
 // match: karakterin parçaları. limbs: [parça, yarı (L/R), dönme noktası, hareket]. each: her ayrı şekil ayrı oynar.
 const ACTORS = [
+  { match: /^(Kurt|Yavru) /, move: walker(12, 9), limbs: [...legs(/ayakları/, .25), [/kuyruğu/, null, 'left', swing(.35, 12)], [/kafası|kulakları|gözleri|ağzı|burnu|tasması/, null, 'right', swing(.08, 3)]] },
+  { match: /^(Kedi|Minik kedi|Kara kedi) /, move: walker(8, 11, 2), limbs: [...legs(/ayakları/, .25), [/kuyruğu/, null, 'bottom', swing(.4, 3)], [/kafası|kulakları|gözleri|burnu/, null, 'center', graze(2)]] },
+  { match: /^(Balçık|Küçük balçık|Koca balçık) /, move: t => { const j = sin(t * 4); return { dy: -abs(j) * 12, sy: .8 + abs(j) * .35, sx: 1.2 - abs(j) * .3 }; } },
+  { match: /^Golem/, move: walker(8, 14), limbs: [...legs(/bacakları/, .2), [/kolları/, 'L', 'top', swing(.25, 2)], [/kolları/, 'R', 'top', swing(.25, 2, PI)], [/kafası|gözleri|burnu/, null, 'bottom', swing(.1, 1.5)]] },
+  { match: /^Kardan/, move: t => ({ dx: sin(t * 1.5) * 6, dy: -abs(sin(t * 4)) * 4 }), limbs: [[/kolları/, 'L', 'right', swing(.6, 7)], [/kolları/, 'R', 'left', swing(.6, 7, PI)], [/kafası|sapı|gözleri|ağzı/, null, 'bottom', swing(.15, 2)]] },
+  { match: /^Cadı/, move: walker(6, 8), limbs: [[/kolları/, 'L', 'top', swing(.5, 4)], [/kolları/, 'R', 'top', swing(.5, 4, PI)], [/kafası|gözleri|burnu|şapka/, null, 'bottom', swing(.12, 2.5)]] },
+  { match: /^Alex/, move: walker(10, 10), limbs: [...legs(/pantolonu|botları/), [/kolları/, 'L', 'top', swing(.4, 6, PI)], [/kolları/, 'R', 'top', t => ({ rot: (t % 4) > 2 ? -2.4 + sin(t * 12) * .3 : sin(t * 6) * .4 })], [/yüzü|saçı|gözleri|ağzı/, null, 'bottom', swing(.08, 2)]] },
+  { match: /^At /, move: walker(10, 10, 1), limbs: [...legs(/ayakları/, .35), [/kuyruğu/, null, 'left', swing(.3, 5)], [/boynu|yelesi|kafası|kulakları|gözü|burnu/, null, 'right', graze(3)]] },
+  { match: /^Alev/, move: t => ({ dx: sin(t + 1) * 8, dy: sin(t * 2) * 5 }), limbs: [[/çubukları/, null, 'center', t => ({ sx: cos(t * 4), sy: 1 + sin(t * 8) * .08 })]] },
+  { match: /^Arı (?!kovanı)/, move: t => ({ dx: sin(t * 1.3) * 18, dy: sin(t * 3.1) * 8 }), limbs: [[/kanatları/, null, 'bottom', t => ({ sy: .5 + abs(sin(t * 30)) * .6 })]] },
+  { match: /^Panda/, move: t => { const u = t % 8; return u > 6 ? { rot: (u - 6) * PI, dy: -sin((u - 6) / 2 * PI) * 10 } : { dx: pace(t, 8) * 6 }; } },
+  { match: /^Kaplumbağa/, move: walker(14, 20), limbs: [[/yüzgeçleri/, 'L', 'top', swing(.4, 4)], [/yüzgeçleri/, 'R', 'top', swing(.4, 4, PI)], [/kafası|gözü/, null, 'right', swing(.2, 2)]] },
+  { match: /^Yunus/, move: t => { const u = t % 4 / 4; return { dx: u * 90 - 10, dy: -sin(u * PI) * 28 + 6, rot: (u - .5) * -1.2, a: min(1, u * 8, (1 - u) * 8) }; }, limbs: [[/kuyruğu/, null, 'left', swing(.35, 10)]] },
+  { match: /^(Tekne|Direk|Yelken|Bayrak$)/, move: t => ({ dx: sin(t * .5) * 8, dy: sin(t * 2) * 2, rot: sin(t * 2) * .05 }) },
+  { match: /^Martılar/, each: true, move: (t, i) => ({ dx: sin(t + i) * 20, dy: sin(t * 3 + i) * 4, sy: sin(t * 10 + i) }) },
+  { match: /^(Papağan|Muhabbet) /, move: t => ({ dy: -abs(sin(t * 4)) * 3, rot: sin(t * 2) * .1 }), limbs: [[/kanadı/, null, 'top', swing(.9, 12)], [/kafası|gagası|gözü/, null, 'bottom', swing(.25, 3)]] },
+  { match: /^Bayraklar/, each: true, pivot: 'left', move: (t, i) => ({ sy: 1 + sin(t * 7 + i) * .2, rot: sin(t * 5 + i) * .15 }) },
+  { match: /^(Araba|Tekerlekler)/, move: t => ({ dx: pace(t, 8) * 38 }) },
+  { match: /^(İksir köpükleri|Balonlar|Balon ipleri)/, move: t => ({ dy: -abs(sin(t * 1.5)) * 6, dx: sin(t * 2) * 2 }) },
+  { match: /^(Mum alevleri|Meşale ateşi)/, each: true, pivot: 'bottom', move: (t, i) => ({ sy: 1 + sin(t * 17 + i) * .3, sx: 1 + sin(t * 13 + i) * .2 }) },
+  { match: /^Kar taneleri/, each: true, move: (t, i) => ({ dy: (t * (9 + i % 3) + i * 13) % 75, dx: sin(t * 2 + i) * 3 }) },
   { match: /^Küçük creeper/, move: t => flee(t + .8), limbs: legs(/ayakları/, .2) },
   { match: /^Creeper/, move: flee, limbs: [...legs(/ayakları/, .2), [/kafası|gözleri|ağzı/, null, 'bottom', swing(.08, 2)]] },
   { match: /^TNT/, move: t => { const u = t % LOOP; return u >= 11 && u < 12.6 ? { a: 0 } : { flash: u > 8 && u < 11 && floor(u * 5) % 2 === 0, sx: 1 + span(u, 10, 11) * .2, sy: 1 + span(u, 10, 11) * .2 }; } },
@@ -1535,9 +1824,10 @@ function cut(picture) {
     return { base, actors, spots };
   }
   const groups = new Map(), moving = new Set();
+  const cart = names?.includes('Araba') && ACTORS.find(a => a.match.test('Araba'));
   if (!picture.photo)
     grid.forEach((row, y) => row.forEach((id, x) => {
-      const actor = id && ACTORS.find(a => a.match.test(names[id]));
+      const actor = id && (cart && names[id].startsWith('Creeper') ? cart : ACTORS.find(a => a.match.test(names[id])));
       if (!actor) return;
       if (!groups.has(actor)) groups.set(actor, []);
       groups.get(actor).push([x, y]);
