@@ -48,6 +48,8 @@
   .pencil { width: 40px; height: min(60px, 7.4vh); min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--c);
     clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
   .pencil[aria-pressed="true"] { background: var(--c); outline: 0; transform: translateY(-5px); box-shadow: inset 0 -10px 0 #fff, inset 0 -14px 0 #000; }
+  #photoPencil { order: -2; font-size: 22px; }
+  #board .photo .lines { stroke-opacity: .45; }
   .magic { order: -1; } /* sihirli kalemler en üstte */
   .numbers .pencil::after { content: attr(data-n); color: #fff; font: 700 16px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
   aside { width: clamp(140px, 16vw, 300px); display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow-y: auto; padding: 4px; }
@@ -534,6 +536,7 @@ const MAGIC = {
 };
 console.assert(MAGIC.gokkusagi.cell(31, 0) === RAINBOW[5] && MAGIC.elmas.cell(4, 4) === '#e0fffd', 'sihirli kalem bozuk');
 function texture(ctx, hex) {
+  if (hex === 'foto') return ctx.createPattern(current.photoImage, 'no-repeat'); // boyadıkça fotoğraf ortaya çıkar
   if (!patterns[hex]) {
     const tile = document.createElement('canvas'), n = 32;
     tile.width = tile.height = n * CELL;
@@ -623,16 +626,37 @@ function target(grid, x, y) {
 const $ = id => document.getElementById(id);
 // Otomatik kayıt: her resmin boyası cihazın hafızasında tutulur.
 const saveKey = title => 'boyama:' + title;
-function save(title, canvas) {
-  try {
-    localStorage.setItem(saveKey(title), canvas.toDataURL());
-  } catch {
-    $('selected').textContent = 'Kaydedilemedi: cihaz hafızası dolu ya da kayıt kapalı.';
-  }
+// IndexedDB: fotoğraflı boyamalar localStorage sınırına sığmaz.
+const db = new Promise((resolve, reject) => {
+  const open = indexedDB.open('boyama', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('kayit');
+  open.onsuccess = () => resolve(open.result);
+  open.onerror = () => reject(open.error);
+});
+db.catch(() => {}); // hata, kullanan yerde yakalanır
+async function store(mode, run) {
+  const tx = (await db).transaction('kayit', mode), request = run(tx.objectStore('kayit'));
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve(request.result);
+    tx.onerror = tx.onabort = () => reject(tx.error);
+  });
 }
-function load(title, canvas, loaded) {
+const dbGet = key => store('readonly', s => s.get(key));
+const dbSet = (key, value) => store('readwrite', s => s.put(value, key));
+const dbDelete = key => store('readwrite', s => s.delete(key));
+const forgetOld = key => { try { localStorage.removeItem(key); } catch { /* kayıt kapalı */ } };
+
+function save(title, canvas) {
+  const key = saveKey(title);
+  dbSet(key, canvas.toDataURL()).then(() => forgetOld(key), () => {
+    $('selected').textContent = 'Kaydedilemedi: cihaz hafızası dolu ya da kayıt kapalı.';
+  });
+}
+async function load(title, canvas, loaded) {
+  const key = saveKey(title);
   let data;
-  try { data = localStorage.getItem(saveKey(title)); } catch { return; }
+  try { data = await dbGet(key); } catch { /* eski kayda bak */ }
+  try { data ??= localStorage.getItem(key); } catch { /* kayıt kapalı */ }
   if (!data) return;
   const img = new Image();
   img.onload = () => {
@@ -871,6 +895,15 @@ function wire(picture) {
     press(b, [...$('pictures').children]);
     stopShow();
     current = picture;
+    $('photoPencil').hidden = !picture.photo;
+    if (picture.photo) {
+      color = 'foto';
+      press($('photoPencil'), [...$('pencils').children]);
+      if (tool === 'eraser' || tool === 'sticker') setTool('brush');
+    } else if (color === 'foto') {
+      color = COLORS['Kırmızı'];
+      press($('pencils').children[0], [...$('pencils').children]);
+    }
     $('forget').hidden = !picture.photo;
     $('board').replaceChildren(picture.layer);
     zoomOut();
@@ -939,7 +972,7 @@ function select(picture, id) {
 }
 // Seçili parçanın örnek rengini kaleme alır. Numara modunda kalemi çocuk seçer.
 function pickSampleColor() {
-  if (numbers || current.id === null || color in MAGIC) return; // sihirli kalem seçiliyse değişmez
+  if (numbers || current.id === null || color in MAGIC || color === 'foto') return; // sihirli kalem seçiliyse değişmez
   const name = sampleOf(current.names[current.id]);
   color = COLORS[name];
   press($('pencils').children[Object.keys(COLORS).indexOf(name)], [...$('pencils').children]);
@@ -1054,6 +1087,18 @@ for (const [key, { name, css }] of Object.entries(MAGIC)) {
   b.style.setProperty('--c', css);
   b.setAttribute('aria-label', name + ' sihirli kalem');
 }
+{
+  const b = addButton('pencils', '📷', btn => {
+    color = 'foto';
+    press(btn, [...$('pencils').children]);
+    if (tool === 'eraser' || tool === 'sticker') setTool('brush');
+  });
+  b.id = 'photoPencil';
+  b.className = 'pencil magic';
+  b.style.setProperty('--c', '#fff');
+  b.hidden = true;
+  b.setAttribute('aria-label', 'Fotoğraf kalemi');
+}
 $('undo').onclick = undo;
 $('numbers').onclick = () => {
   numbers = !numbers;
@@ -1148,7 +1193,7 @@ $('sample').onclick = () => $('sample').classList.toggle('big');
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
 // ---- Fotoğraftan boyama: resim cihazdan çıkmaz, burada kalem renklerine çevrilir.
-const BLOCK = 4, COLS = W / BLOCK, ROWS = H / BLOCK, NAMES = Object.keys(COLORS);
+const BLOCK = 2, COLS = W / BLOCK, ROWS = H / BLOCK, NAMES = Object.keys(COLORS);
 const RGB = Object.values(COLORS).map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
 // Göze yakın renk farkı ("redmean").
 function nearest([r, g, b], allowed) {
@@ -1171,47 +1216,55 @@ function despeckle(cells, cols) {
   });
 }
 console.assert(despeckle([1, 1, 1, 1, 2, 1, 1, 1, 1], 3).every(v => v === 1), 'leke temizleme bozuk');
-function photoCells(img) {
-  const c = document.createElement('canvas');
-  c.width = COLS;
-  c.height = ROWS;
-  const ctx = c.getContext('2d');
-  const k = Math.min(COLS / img.width, ROWS / img.height);
-  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+// Parçalar için kaba renk haritası; boyanınca görünen ise fotoğrafın kendisidir.
+function photoCells(source) {
+  const c = newCanvas(COLS, ROWS), ctx = c.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, Math.floor((COLS - w) / 2), Math.floor((ROWS - h) / 2), w, h);
+  ctx.drawImage(source, 0, 0, COLS, ROWS);
   const d = ctx.getImageData(0, 0, COLS, ROWS).data;
-  const pixels = Array.from({ length: COLS * ROWS }, (_, i) => {
-    if (d[i * 4 + 3] < 128) return null; // resmin kapsamadığı kenar
-    const rgb = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], grey = (rgb[0] + rgb[1] + rgb[2]) / 3;
-    return rgb.map(v => Math.min(255, Math.max(0, grey + (v - grey) * 1.25))); // soluk fotoğraf canlansın
-  });
-  // Çocuk için en çok 12 renk.
+  const pixels = Array.from({ length: COLS * ROWS }, (_, i) => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]);
   const count = new Map();
-  for (const p of pixels) if (p) { const i = nearest(p, EVERY); count.set(i, (count.get(i) ?? 0) + 1); }
-  const allowed = [...count].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([i]) => i);
-  return despeckle(pixels.map(p => p ? nearest(p, allowed) : -1), COLS);
+  for (const p of pixels) { const i = nearest(p, EVERY); count.set(i, (count.get(i) ?? 0) + 1); }
+  const allowed = [...count].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([i]) => i);
+  return despeckle(despeckle(pixels.map(p => nearest(p, allowed)), COLS), COLS);
 }
-function addPhotoScene({ id, cells }) {
-  const rects = new Map();
-  cells.forEach((color, i) => {
-    if (color < 0) return;
-    if (!rects.has(color)) rects.set(color, []);
-    rects.get(color).push([(i % COLS) * BLOCK, Math.floor(i / COLS) * BLOCK, BLOCK, BLOCK]);
+// Seçilen resmi 16:10 beyaz zemine sığdırır.
+function fitPhoto(img) {
+  const c = newCanvas(640, 400), ctx = c.getContext('2d');
+  const k = Math.min(c.width / img.width, c.height / img.height), w = img.width * k, h = img.height * k;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  return c.toDataURL('image/jpeg', .85);
+}
+function addPhotoScene({ id, image }) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = reject;
+    img.onload = () => {
+      const photoImage = newCanvas();
+      photoImage.getContext('2d').drawImage(img, 0, 0, photoImage.width, photoImage.height);
+      const cells = photoCells(photoImage), rects = new Map();
+      cells.forEach((color, i) => {
+        if (!rects.has(color)) rects.set(color, []);
+        rects.get(color).push([(i % COLS) * BLOCK, Math.floor(i / COLS) * BLOCK, BLOCK, BLOCK]);
+      });
+      const picture = addScene('Fotoğrafım ' + id, 'Beyaz', [...rects].map(([color, list]) => part(NAMES[color], list)),
+        { photo: id, label: 'Fotoğrafım', photoImage });
+      picture.layer.classList.add('photo');
+      const sample = picture.sample.getContext('2d');
+      sample.setTransform(1, 0, 0, 1, 0, 0);
+      sample.drawImage(photoImage, 0, 0);
+      picture.button.querySelector('canvas').getContext('2d').drawImage(photoImage, 0, 0, 320, 200);
+      resolve(picture);
+    };
+    img.src = image;
   });
-  const parts = [...rects].map(([color, list]) => part(NAMES[color], list));
-  const inside = [];
-  cells.forEach((color, i) => {
-    if (color < 0) return;
-    for (let y = 0; y < BLOCK; y++)
-      for (let x = 0; x < BLOCK; x++) inside.push([(i % COLS) * BLOCK + x, Math.floor(i / COLS) * BLOCK + y]);
-  });
-  return addScene('Fotoğrafım ' + id, 'Beyaz', parts, { photo: id, label: 'Fotoğrafım', cells: inside });
 }
-function storedPhotos() {
-  try { return JSON.parse(localStorage.getItem('boyama:foto')) ?? []; } catch { return []; }
-}
-storedPhotos().forEach(addPhotoScene);
+const PHOTOS = 'boyama:fotolar';
+const storedPhotos = async () => (await dbGet(PHOTOS)) ?? [];
+storedPhotos().then(async list => { for (const scene of list) await addPhotoScene(scene); }).catch(() => {});
 
 $('addPhoto').onclick = () => $('photo').click();
 $('photo').onchange = () => {
@@ -1220,15 +1273,15 @@ $('photo').onchange = () => {
   if (!file) return;
   const img = new Image(), url = URL.createObjectURL(file);
   img.onerror = () => alert('Bu resim açılamadı. Başka bir resim dene.');
-  img.onload = () => {
-    const scene = { id: Date.now(), cells: photoCells(img) };
+  img.onload = async () => {
+    const scene = { id: Date.now(), image: fitPhoto(img) };
     URL.revokeObjectURL(url);
     try {
-      localStorage.setItem('boyama:foto', JSON.stringify([...storedPhotos(), scene]));
+      await dbSet(PHOTOS, [...await storedPhotos(), scene]);
     } catch {
-      alert('Hafıza dolu: fotoğraf uygulama kapanınca kaybolur. Eski fotoğraflardan birini silebilirsin.');
+      alert('Hafıza dolu ya da kayıt kapalı: fotoğraf uygulama kapanınca kaybolur.');
     }
-    addPhotoScene(scene).button.click();
+    (await addPhotoScene(scene)).button.click();
   };
   img.src = url;
 };
@@ -1239,7 +1292,7 @@ function disarmForget() {
   forgetArmed = null;
   $('forget').textContent = '❌ Bu fotoğrafı sil';
 }
-$('forget').onclick = () => {
+$('forget').onclick = async () => {
   if (!forgetArmed) {
     $('forget').textContent = '❗ Emin misin?';
     forgetArmed = setTimeout(disarmForget, 3000);
@@ -1248,8 +1301,8 @@ $('forget').onclick = () => {
   disarmForget();
   const { photo, title, button } = current;
   try {
-    localStorage.setItem('boyama:foto', JSON.stringify(storedPhotos().filter(p => p.id !== photo)));
-    localStorage.removeItem(saveKey(title));
+    await dbSet(PHOTOS, (await storedPhotos()).filter(p => p.id !== photo));
+    await dbDelete(saveKey(title));
   } catch { /* kayıt kapalıysa silinecek bir şey de yok */ }
   button.remove();
   closeMenu();
@@ -1257,30 +1310,141 @@ $('forget').onclick = () => {
   $('gallery').hidden = false;
 };
 
-// ---- Canlandırma: boyanan parçalar karakter karakter kesilip oynatılır.
-const wave = Math.sin, hop = p => t => ({ dy: -Math.abs(wave(t * 4 + p)) * 4 });
-const walk = p => t => ({ dx: wave(t * 1.5 + p) * 5, dy: -Math.abs(wave(t * 6 + p)) * 1.2, rot: wave(t * 6 + p) * .04 });
-const float = p => t => ({ dx: wave(t + p) * 2, dy: wave(t * 2 + p) * 3 });
-const swim = p => t => ({ dx: wave(t + p) * 12, dy: wave(t * 3 + p) * 1.5, rot: wave(t * 5 + p) * .05 });
-const twinkle = t => ({ a: .55 + .45 * wave(t * 6) });
-// [parça adı, karakter, hareket]; ilk eşleşen kazanır.
-const MOTIONS = [
-  [/^Küçük creeper/, 'kucuk', hop(1.5)], [/^Creeper/, 'creeper', hop(0)],
-  [/^(Domuz|Burun delikleri)/, 'domuz', hop(1)], [/^(Köylü|Cübbe)/, 'koylu', walk(2)],
-  [/^(Enderman|Elindeki|Bloğun)/, 'ender', float(0)], [/^Ghast/, 'ghast', float(2)], [/^Ateş topu/, 'ates', swim(0)],
-  [/^(Steve|Göz|Burun$|Sakal|Ağız|Tişört|Yaka|Kollar$|Pantolon|Ayakkabılar|Kılıç|Elmas kılıç)/, 'steve', walk(0)],
-  [/^Zombi/, 'zombi', walk(0)], [/^(İskelet|Kaburga|Yay$)/, 'iskelet', walk(2)],
-  [/^Örümcek/, 'orumcek', t => ({ dx: wave(t * 3) * 6, dy: -Math.abs(wave(t * 12)) })],
-  [/^(İnek|Boynuzlar)/, 'inek', hop(0)], [/^Koyun/, 'koyun', hop(1)], [/^Tavuk/, 'tavuk', hop(2)],
-  [/^Mürekkep/, 'murekkep', float(0)], [/^Büyük balık/, 'buyuk', swim(0)], [/^Küçük balık/, 'kucukbalik', swim(3)],
-  [/^Baloncuklar/, 'balon', t => ({ dy: -(t * 6 % 20) + 10 })],
-  [/^(Ejderha kanatları|Kanat)/, 'kanat', t => ({ dy: wave(t * 2) * 3, sy: 1 + wave(t * 6) * .25 })],
-  [/^(Ejderha|Karın)/, 'ejderha', t => ({ dy: wave(t * 2) * 3 })],
-  [/^Güneş/, 'gunes', t => ({ rot: t * .8 })], [/^(Ay$|End kristali|Kristal)/, 'ay', t => ({ sx: 1 + wave(t * 3) * .08, sy: 1 + wave(t * 3) * .08 })],
-  [/^Bulutlar/, 'bulut', t => ({ dx: wave(t * .6) * 8 })], [/^(Yıldızlar|Portal ışıkları|Lav|Işık taşı)/, 'isik', twinkle],
+// ---- Canlandırma: her karakterin uzuvları kesilip kendi hareketiyle oynatılır (16 saniyelik döngü).
+const LOOP = 16;
+const { sin, cos, abs, floor, min, max, PI } = Math;
+const clamp01 = v => min(1, max(0, v));
+// 0..1 arası: u, [a, b] aralığında ne kadar ilerledi.
+const span = (u, a, b) => clamp01((u - a) / (b - a));
+// Gidip gelme: -1..1 arası düz yürüyüş.
+const pace = (t, period) => abs(((t / period + .25) % 1) * 4 - 2) - 1;
+const swing = (amp, speed, phase = 0) => t => ({ rot: sin(t * speed + phase) * amp });
+const walker = (far, period, phase = 0) => t => ({ dx: pace(t + phase, period) * far, dy: -abs(sin(t * 6 + phase)) * 1.2 });
+const legs = (regex, amp = .35) => [[regex, 'L', 'top', swing(amp, 6)], [regex, 'R', 'top', swing(amp, 6, PI)]];
+// Başını yere eğip otlar, sonra kaldırır.
+const graze = phase => t => { const u = (t + phase) % 8, down = span(u, 3, 3.6) - span(u, 6, 6.6); return { dy: down * 6 + sin(t * 14) * down, rot: -down * .25 }; };
+const flee = t => { // creeper: yürür, şişer, patlar, geri gelir
+  const u = t % LOOP, swell = u < 11 ? span(u, 9, 11) : 0;
+  if (u >= 11 && u < 12.6) return { a: 0 };
+  const grow = 1 + swell * .25 + (swell ? sin(u * 30) * .04 : 0) - (u >= 12.6 ? 1 - span(u, 12.6, 13.4) : 0);
+  return { dx: u < 9 ? pace(t, 9) * 10 : 0, dy: u < 9 ? -abs(sin(t * 6)) * 1.5 : 0, sx: grow, sy: grow, flash: swell > 0 && floor(u * 6) % 2 === 0 };
+};
+// match: karakterin parçaları. limbs: [parça, yarı (L/R), dönme noktası, hareket]. each: her ayrı şekil ayrı oynar.
+const ACTORS = [
+  { match: /^Küçük creeper/, move: t => flee(t + .8), limbs: legs(/ayakları/, .2) },
+  { match: /^Creeper/, move: flee, limbs: [...legs(/ayakları/, .2), [/kafası|gözleri|ağzı/, null, 'bottom', swing(.08, 2)]] },
+  { match: /^TNT/, move: t => { const u = t % LOOP; return u >= 11 && u < 12.6 ? { a: 0 } : { flash: u > 8 && u < 11 && floor(u * 5) % 2 === 0, sx: 1 + span(u, 10, 11) * .2, sy: 1 + span(u, 10, 11) * .2 }; } },
+  { match: /^Kıvılcım/, move: t => ({ a: (t % LOOP) >= 11 && (t % LOOP) < 12.6 ? 0 : .5 + .5 * sin(t * 20), sx: 1 + sin(t * 17) * .3, sy: 1 + sin(t * 13) * .3 }) },
+  { match: /^(Domuz|Burun delikleri)/, move: walker(14, 10, 2), limbs: [...legs(/ayakları|toynakları/, .25), [/kafası|gözleri|göz akları|burnu|delikleri/, null, 'center', graze(0)]] },
+  { match: /^(Köylü|Cübbe)/, move: walker(12, 12), limbs: [...legs(/ayakları/), [/kafası|kaşı|göz|ağzı|burnu/, null, 'bottom', t => ({ rot: sin(t * 2) * .15, dy: abs(sin(t * 4)) * ((t % 8) > 5) * 2 })], [/kolları|elleri/, null, 'top', t => ({ dy: sin(t * 3) })]] },
+  { match: /^(Enderman|Elindeki|Bloğun)/, move: t => { const u = t % 4, spot = [0, 22, -12, 8][floor(t / 4) % 4]; return { dx: spot, a: min(span(u, 0, .4), 1 - span(u, 3.6, 4)), sx: 1 + (1 - span(u, 0, .4)) }; }, limbs: [...legs(/bacakları/, .12), [/kolları|Elindeki|Bloğun/, null, 'top', swing(.1, 3)]] },
+  { match: /^Ghast/, move: t => ({ dx: sin(t * .7) * 8, dy: sin(t * 1.4) * 4 }), limbs: [[/kolları/, null, 'top', t => ({ sy: 1 + sin(t * 4) * .18, rot: sin(t * 3) * .05 })], [/yüzü/, null, 'center', t => ({ sy: (t % 4) > 3.3 ? 1.35 : 1 })]] },
+  { match: /^Ateş topu/, move: t => { const u = t % 4; return u < 3.3 ? { a: 0 } : { dx: -(u - 3.3) * 120, rot: u * 9, a: 1 }; } },
+  { match: /^(Steve|Göz akları|Göz bebekleri|Burun$|Sakal|Ağız|Tişört|Yaka|Kollar$|Pantolon|Ayakkabılar|Kılıç|Elmas kılıç)/, move: walker(14, 11),
+    limbs: [...legs(/Pantolon|Ayakkabılar/), [/Kollar$/, 'L', 'top', swing(.3, 6)], [/Kollar$|Kılıç|Elmas kılıç/, 'R', 'left', t => { const u = t % 3; return { rot: u < 2 ? -.15 * span(u, 1.2, 2) : -.15 + .85 * span(u, 2, 2.2) - .7 * span(u, 2.4, 3) }; }], [/yüzü|saçı|Göz|Burun$|Sakal|Ağız/, null, 'bottom', swing(.07, 2)]] },
+  { match: /^Zombi/, move: walker(14, 14), limbs: [...legs(/pantolonu|ayakkabıları/), [/kolları/, 'L', 'right', t => ({ rot: .5 + sin(t * 4) * .2 })], [/kolları/, 'R', 'left', t => ({ rot: -.5 - sin(t * 4 + 1) * .2 })], [/kafası|gözleri|ağzı/, null, 'bottom', swing(.18, 2.2)]] },
+  { match: /^(İskelet|Kaburga|Yay$)/, move: walker(6, 9, 3), limbs: [...legs(/bacakları/, .2), [/kafası|gözleri|ağzı/, null, 'bottom', swing(.12, 1.7)], [/^Yay|kolları/, 'R', 'top', t => { const u = t % 3; return { dx: -span(u, 0, 2) * 2 * (u < 2) }; }]] },
+  { match: /^Örümcek/, move: t => ({ dx: pace(t, 8) * 18, dy: -abs(sin(t * 10)) }), limbs: [[/bacakları/, 'L', 'right', swing(.14, 12)], [/bacakları/, 'R', 'left', swing(.14, 12, PI)], [/gözleri/, null, 'center', t => ({ a: (t % 3) > 2.8 ? 0 : 1 })]] },
+  { match: /^(İnek|Boynuzlar)/, move: walker(10, 13), limbs: [...legs(/ayakları/, .25), [/kafası|gözleri|burnu|delikleri|Boynuzlar/, null, 'right', graze(1)]] },
+  { match: /^Koyun/, move: walker(8, 12, 4), limbs: [...legs(/ayakları/, .25), [/yüzü|gözleri|ağzı/, null, 'right', graze(4)]] },
+  { match: /^Tavuk/, move: t => ({ dx: pace(t, 7) * 8, dy: -abs(sin(t * 5)) * 4 * ((t % 6) > 3) }), limbs: [[/kanatları/, 'L', 'right', swing(.8, 18)], [/kanatları/, 'R', 'left', swing(.8, 18, PI)], ...legs(/bacakları/, .2), [/kafası|gözleri|gagası|gerdanı/, null, 'bottom', t => ({ dy: (t % 6) < 3 ? abs(sin(t * 7)) * 4 : 0 })]] },
+  { match: /^Mürekkep/, move: t => ({ dx: sin(t * .5) * 20, dy: sin(t * 1.6) * 7 + sin(t * .8) * 4 }), limbs: [[/kolları/, null, 'top', t => ({ sy: 1 + sin(t * 3.2) * .3, sx: 1 - sin(t * 3.2) * .1 })]] },
+  { match: /^Büyük balık/, move: t => swimLap(t, 11, 0), limbs: [[/kuyruğu/, null, 'left', t => ({ sx: 1 + sin(t * 10) * .25 })]] },
+  { match: /^Küçük balık/, move: t => swimLap(t, 8, 3), limbs: [[/kuyruğu/, null, 'left', t => ({ sx: 1 + sin(t * 14) * .3 })]] },
+  { match: /^Yosunlar/, each: true, pivot: 'bottom', move: (t, i) => ({ rot: sin(t * 2 + i) * .1 }) },
+  { match: /^Baloncuklar/, each: true, move: (t, i) => ({ dy: 20 - ((t * (8 + i * 2) + i * 17) % 60), dx: sin(t * 3 + i) * 2 }) },
+  { match: /^(Ejderha|Karın|Kanat)/, move: t => ({ dx: sin(t * PI / 4) * 28, dy: sin(t * PI / 2) * 8 - 3, rot: sin(t * PI / 4) * .1 }),
+    limbs: [[/kanatları|Kanat/, 'L', 'right', swing(.45, 5)], [/kanatları|Kanat/, 'R', 'left', swing(.45, 5, PI)], [/kuyruğu/, null, 'top', swing(.4, 3)], [/kafası|boynuzları|gözleri|ağzı|burun/, null, 'bottom', swing(.12, 2)], [/bacakları|pençeleri/, null, 'top', t => ({ sy: 1 - abs(sin(t * 5)) * .2 })]] },
+  { match: /^Güneş/, move: t => ({ rot: t * .8, sx: 1 + sin(t * 2) * .07, sy: 1 + sin(t * 2) * .07, dy: -sin(t * PI / 8) * 3 }) },
+  { match: /^(Ay$|End kristali|Kristal ışığı)/, each: true, move: (t, i) => ({ sx: 1 + sin(t * 3 + i) * .12, sy: 1 + sin(t * 3 + i) * .12, dy: sin(t + i) * 2 }) },
+  { match: /^Bulutlar/, each: true, move: (t, i) => ({ dx: ((t * (3 + i) + 80 + i * 40) % 200) - 100 }) },
+  { match: /^(Yıldızlar|Portal ışıkları)/, each: true, move: (t, i) => ({ a: .4 + .6 * abs(sin(t * 3 + i * 2)), rot: sin(t * 2 + i), sx: 1 + sin(t * 5 + i) * .3, sy: 1 + sin(t * 5 + i) * .3 }) },
+  { match: /^(Çiçekler|Çiçek sapları|Buğday)/, each: true, pivot: 'bottom', move: (t, i) => ({ rot: sin(t * 2.5 + i * .3) * .14 }) },
+  { match: /^(Lav|Işık taşı)/, move: t => ({ a: .75 + .25 * sin(t * 4), dy: sin(t * 2) }) },
 ];
-const motionOf = name => MOTIONS.find(([pattern]) => pattern.test(name));
-console.assert(motionOf('Ayakkabılar')[1] === 'steve' && motionOf('Burun delikleri')[1] === 'domuz' && !motionOf('Çimen'), 'hareket eşleme bozuk');
+// Balık ekranı baştan başa geçer, sonra dönüp geri yüzer (yüzü sola bakar).
+function swimLap(t, period, phase) {
+  const u = (t + phase) % period / period, going = u < .5;
+  return { dx: going ? -u * 2 * 70 : -70 + (u - .5) * 2 * 70, dy: sin(t * 2 + phase) * 3, sx: going ? 1 : -1, rot: sin(t * 4) * .04 };
+}
+// Patlama, ok, kalp gibi ek efektler; hangi sahnede ne olacağı parça adlarından bulunur.
+function effects(ctx, t, spots) {
+  const u = t % LOOP;
+  const emoji = (text, x, y, size, alpha = 1) => {
+    ctx.save();
+    ctx.globalAlpha = clamp01(alpha);
+    ctx.font = `${size}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  };
+  const burst = (spot, from, colors) => {
+    const age = u - from;
+    if (!spot || age < 0 || age > 1.6) return;
+    for (let i = 0; i < 40; i++) {
+      const a = i * 2.4, r = (60 + (i % 7) * 45) * age;
+      ctx.globalAlpha = 1 - age / 1.6;
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fillRect(spot.x + cos(a) * r, spot.y + sin(a) * r + age * age * 90, 18, 18);
+    }
+    ctx.globalAlpha = 1;
+    emoji('💥', spot.x, spot.y, 90 + age * 160, 1 - age);
+  };
+  for (const key of ['Creeper', 'Küçük', 'TNT']) burst(spots[key], 11, ['#ff7a00', '#ffd83d', '#777', '#fff']);
+  const float = (spot, icon, every, rise = 90) => {
+    if (!spot) return;
+    for (let i = 0; i < 3; i++) {
+      const age = (t + i * every / 3) % every / every;
+      emoji(icon, spot.x + sin(age * 9 + i) * 30, spot.y - spot.h / 2 - age * rise, 34, 1 - age);
+    }
+  };
+  float(spots['İnek'], '❤️', 6); float(spots['Koyun'], '❤️', 7); float(spots['Domuz'], '❤️', 6.5);
+  float(spots['Köylü'], '💚', 5); float(spots['Büyük'], '🫧', 2, 140); float(spots['Mürekkep'], '🫧', 3, 160);
+  float(spots['Zombi'], '💤', 5);
+  float(spots['Steve'], '✨', 3);
+  if (spots['İskelet']) { // üç saniyede bir ok atar
+    const age = t % 3 - 2, { x, y } = spots['İskelet'];
+    if (age > 0) {
+      const ax = x + 90 + age * 700, ay = y - 40 + age * age * 120;
+      ctx.fillStyle = '#6d4c2f';
+      ctx.fillRect(ax - 60, ay - 4, 60, 8);
+      ctx.fillStyle = '#ddd';
+      ctx.fillRect(ax, ay - 10, 18, 20);
+    }
+  }
+  if (spots['Tavuk'] && u % 5 > 2) emoji('🥚', spots['Tavuk'].x - 40, spots['Tavuk'].y + spots['Tavuk'].h / 2 - 14, 34);
+  if (spots['Ejderha'] && u % 4 > 2.5) {
+    const age = u % 4 - 2.5, { x, y } = spots['Ejderha'];
+    for (let i = 0; i < 18; i++) {
+      ctx.globalAlpha = clamp01(1 - age / 1.5);
+      ctx.fillStyle = i % 2 ? '#d05cff' : '#7a1fa2';
+      ctx.fillRect(x + sin(i * 7) * age * 90, y + age * (120 + i * 18), 16, 16);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Kendi çizimin: her ayrı şekil bir canlı. Yerdeyse yürür (ayakları, başı oynar), havadaysa kanat çırpıp uçar.
+function creatures(picture) {
+  const data = picture.canvas.getContext('2d').getImageData(0, 0, W * CELL, H * CELL).data;
+  const drawn = (x, y) => data[((y * CELL + CELL / 2) * W * CELL + x * CELL + CELL / 2) * 4 + 3] > 0;
+  const seen = new Set(), list = [];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (seen.has(y * W + x) || !drawn(x, y)) continue;
+      const cells = [[x, y]];
+      seen.add(y * W + x);
+      for (let i = 0; i < cells.length; i++)
+        for (let dx = -1; dx <= 1; dx++)
+          for (let dy = -1; dy <= 1; dy++) {
+            const nx = cells[i][0] + dx, ny = cells[i][1] + dy;
+            if (nx >= 0 && nx < W && ny >= 0 && ny < H && !seen.has(ny * W + nx) && drawn(nx, ny)) { seen.add(ny * W + nx); cells.push([nx, ny]); }
+          }
+      list.push(cells);
+    }
+  return list;
+}
 
 function newCanvas(w = W * CELL, h = H * CELL) {
   const c = document.createElement('canvas');
@@ -1297,38 +1461,93 @@ function strokeLines(ctx, d, x = 0, y = 0) {
   ctx.stroke(new Path2D(d));
   ctx.restore();
 }
-// Sahneyi sabit zemin ve hareketli karakterlere ayırır.
+function bounds(cells) {
+  const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+  const x = min(...xs), y = min(...ys);
+  return { x, y, w: max(...xs) - x + 1, h: max(...ys) - y + 1 };
+}
+// Dönme noktası (tuval pikseli).
+function pivotOf({ x, y, w, h }, where = 'center') {
+  const px = where === 'left' ? x : where === 'right' ? x + w : x + w / 2;
+  const py = where === 'top' ? y : where === 'bottom' ? y + h : y + h / 2;
+  return [px * CELL, py * CELL];
+}
+function spriteOf(source, cells, keys) {
+  const box = bounds(cells), sprite = newCanvas(box.w * CELL, box.h * CELL), s = sprite.getContext('2d');
+  for (const [x, y] of cells) {
+    if (keys) { s.fillStyle = '#fff'; s.fillRect((x - box.x) * CELL, (y - box.y) * CELL, CELL, CELL); }
+    s.drawImage(source, x * CELL, y * CELL, CELL, CELL, (x - box.x) * CELL, (y - box.y) * CELL, CELL, CELL);
+  }
+  if (keys) {
+    const only = keys.map(row => row.map(() => '0'));
+    for (const [x, y] of cells) only[y][x] = keys[y][x];
+    strokeLines(s, outline(only, v => v, '0'), box.x, box.y);
+  }
+  return { sprite, box };
+}
+const byShape = cells => {
+  const left = new Set(cells.map(([x, y]) => y * W + x)), shapes = [];
+  for (const start of left) {
+    const shape = [start];
+    left.delete(start);
+    for (let i = 0; i < shape.length; i++)
+      for (const n of [shape[i] - 1, shape[i] + 1, shape[i] - W, shape[i] + W])
+        if (left.delete(n)) shape.push(n);
+    shapes.push(shape.map(n => [n % W, floor(n / W)]));
+  }
+  return shapes;
+};
+const layerOf = (source, cells, keys, move, pivot) => {
+  const { sprite, box } = spriteOf(source, cells, keys);
+  return { sprite, box, move, pivot: pivotOf(box, pivot) };
+};
+// Sahneyi sabit zemin ve hareketli katmanlara ayırır.
 function cut(picture) {
   const { canvas, grid, names, keys } = picture;
-  const groups = new Map();
-  if (grid && !picture.photo)
-    grid.forEach((row, y) => row.forEach((id, x) => {
-      const found = id && motionOf(names[id]);
-      if (!found) return;
-      const [, key, move] = found;
-      if (!groups.has(key)) groups.set(key, { move, cells: [], first: id });
-      const g = groups.get(key);
-      g.first = Math.min(g.first, id);
-      g.cells.push([x, y]);
-    }));
-  const base = newCanvas(), b = base.getContext('2d');
+  const base = newCanvas(), b = base.getContext('2d'), actors = [], spots = {};
   b.fillStyle = picture.pixel ? '#7ec0ee' : '#fff';
   b.fillRect(0, 0, base.width, base.height);
-  const dance = t => ({ dy: -Math.abs(wave(t * 4)) * 4, rot: wave(t * 4) * .08, sx: 1 + wave(t * 8) * .03, sy: 1 - wave(t * 8) * .03 });
-  if (!groups.size) {
-    // Kendi karakteri ve fotoğraf: resmin tamamı dans eder.
-    const sprite = newCanvas(), s = sprite.getContext('2d');
-    if (!picture.pixel) { s.fillStyle = '#fff'; s.fillRect(0, 0, sprite.width, sprite.height); }
-    s.drawImage(canvas, 0, 0);
-    if (picture.lines) strokeLines(s, picture.lines);
-    return { base, sprites: [{ sprite, x: 0, y: 0, move: dance }] };
+  if (picture.pixel) {
+    b.fillStyle = '#5da83a';
+    b.fillRect(0, base.height - 40, base.width, 40);
+    creatures(picture).forEach((cells, i) => {
+      const box = bounds(cells), flies = box.y + box.h < H * .6, parts = [];
+      const body = new Set(cells);
+      const take = (pick, move, pivot) => {
+        const chosen = [...body].filter(pick);
+        if (chosen.length < 4) return;
+        chosen.forEach(c => body.delete(c));
+        parts.push(layerOf(canvas, chosen, null, move, pivot));
+      };
+      if (box.h >= 15 && !flies) {
+        take(([x, y]) => y >= box.y + box.h * .72 && x < box.x + box.w / 2, swing(.3, 6), 'top');
+        take(([x, y]) => y >= box.y + box.h * .72, swing(.3, 6, PI), 'top');
+        take(([, y]) => y < box.y + box.h * .35, swing(.12, 2.5), 'bottom');
+      } else if (flies && box.w >= 15) {
+        take(([x]) => x < box.x + box.w * .3, swing(.5, 8), 'right');
+        take(([x]) => x >= box.x + box.w * .7, swing(.5, 8, PI), 'left');
+      }
+      if (body.size) parts.unshift(layerOf(canvas, [...body], null, () => ({}), 'center'));
+      const move = flies ? t => ({ dx: sin(t * .8 + i) * 18, dy: sin(t * 2 + i) * 6, rot: sin(t + i) * .1 })
+        : t => ({ dx: pace(t + i * 3, 10) * 20, dy: -abs(sin(t * 6 + i)) * 2 - (((t + i) % 5) > 4 ? sin(((t + i) % 1) * PI) * 12 : 0) });
+      actors.push({ move, pivot: pivotOf(box, 'bottom'), parts });
+    });
+    return { base, actors, spots };
   }
+  const groups = new Map(), moving = new Set();
+  if (!picture.photo)
+    grid.forEach((row, y) => row.forEach((id, x) => {
+      const actor = id && ACTORS.find(a => a.match.test(names[id]));
+      if (!actor) return;
+      if (!groups.has(actor)) groups.set(actor, []);
+      groups.get(actor).push([x, y]);
+      moving.add(y * W + x);
+    }));
   b.drawImage(canvas, 0, 0);
   // Karakterin bıraktığı boşluk aynı satırdaki en yakın sabit hücreyle kapatılır.
-  const moving = new Set([...groups.values()].flatMap(g => g.cells.map(([x, y]) => y * W + x)));
   const still = keys.map(row => [...row]);
   for (const at of moving) {
-    const x = at % W, y = Math.floor(at / W);
+    const x = at % W, y = floor(at / W);
     for (let d = 1; d < W; d++) {
       const from = [x - d, x + d].find(c => c >= 0 && c < W && !moving.has(y * W + c));
       if (from === undefined) continue;
@@ -1339,22 +1558,40 @@ function cut(picture) {
       break;
     }
   }
-  strokeLines(b, outline(still));
-  const sprites = [...groups.values()].sort((a, c) => a.first - c.first).map(({ move, cells }) => {
-    const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
-    const x = Math.min(...xs), y = Math.min(...ys);
-    const sprite = newCanvas((Math.max(...xs) - x + 1) * CELL, (Math.max(...ys) - y + 1) * CELL), s = sprite.getContext('2d');
-    const only = keys.map(row => row.map(() => '0'));
-    for (const [cx, cy] of cells) {
-      only[cy][cx] = keys[cy][cx];
-      s.fillStyle = '#fff';
-      s.fillRect((cx - x) * CELL, (cy - y) * CELL, CELL, CELL);
-      s.drawImage(canvas, cx * CELL, cy * CELL, CELL, CELL, (cx - x) * CELL, (cy - y) * CELL, CELL, CELL);
+  if (!picture.photo) strokeLines(b, outline(still));
+  const first = cells => min(...cells.map(([x, y]) => grid[y][x]));
+  for (const [actor, cells] of [...groups].sort((a, c) => first(a[1]) - first(c[1]))) {
+    if (actor.each) {
+      byShape(cells).forEach((shape, i) => {
+        const layer = layerOf(canvas, shape, keys, () => ({}), 'center');
+        actors.push({ move: t => actor.move(t, i), pivot: pivotOf(layer.box, actor.pivot), parts: [layer] });
+      });
+      continue;
     }
-    strokeLines(s, outline(only, v => v, '0'), x, y);
-    return { sprite, x, y, move };
-  });
-  return { base, sprites };
+    const box = bounds(cells), rest = new Set(cells), parts = [];
+    for (const [pattern, side, pivot, move] of actor.limbs ?? []) {
+      const match = [...rest].filter(([x, y]) => pattern.test(names[grid[y][x]]));
+      if (!match.length) continue;
+      const own = bounds(cells.filter(([x, y]) => pattern.test(names[grid[y][x]])));
+      const chosen = match.filter(([x]) => !side || (side === 'L') === (x < own.x + own.w / 2));
+      if (!chosen.length) continue;
+      chosen.forEach(c => rest.delete(c));
+      parts.push({ ...layerOf(canvas, chosen, keys, move, pivot), id: first(chosen) });
+    }
+    if (rest.size) parts.push({ ...layerOf(canvas, [...rest], keys, () => ({}), 'center'), id: first([...rest]) });
+    parts.sort((a, c) => a.id - c.id);
+    actors.push({ move: actor.move, pivot: pivotOf(box, 'bottom'), parts });
+    const name = names[first(cells)].split(' ')[0], key = name === 'Elmas' || name === 'Göz' ? 'Steve' : name;
+    spots[key] = { x: (box.x + box.w / 2) * CELL, y: (box.y + box.h / 2) * CELL, h: box.h * CELL };
+  }
+  return { base, actors, spots };
+}
+function transform(ctx, [px, py], { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, a = 1 }) {
+  ctx.globalAlpha *= clamp01(a);
+  ctx.translate(px + dx * CELL, py + dy * CELL);
+  ctx.rotate(rot);
+  ctx.scale(sx, sy);
+  ctx.translate(-px, -py);
 }
 let show = null; // oynayan animasyon
 function stopShow() {
@@ -1367,22 +1604,40 @@ function stopShow() {
 function play() {
   stopShow();
   zoomOut();
-  const { base, sprites } = cut(current), screen = newCanvas(), ctx = screen.getContext('2d');
+  const picture = current, { base, actors, spots } = cut(picture), screen = newCanvas(), ctx = screen.getContext('2d');
   screen.className = 'show';
   screen.onpointerdown = stopShow;
   $('board').append(screen);
   const render = t => {
+    ctx.save();
+    if (picture.photo) { // fotoğrafta kamera yavaşça yaklaşıp gezinir
+      const zoom = 1.12 + sin(t * .5) * .1;
+      transform(ctx, [screen.width / 2, screen.height / 2], { sx: zoom, sy: zoom, dx: sin(t * .35) * 5, dy: cos(t * .45) * 3 });
+    }
     ctx.drawImage(base, 0, 0);
-    for (const { sprite, x, y, move } of sprites) {
-      const { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, a = 1 } = move(t);
+    for (const { move, pivot, parts } of actors) {
+      const whole = move(t);
       ctx.save();
-      ctx.globalAlpha = a;
-      ctx.translate(x * CELL + sprite.width / 2 + dx * CELL, y * CELL + sprite.height / 2 + dy * CELL);
-      ctx.rotate(rot);
-      ctx.scale(sx, sy);
-      ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+      transform(ctx, pivot, whole);
+      for (const layer of parts) {
+        ctx.save();
+        transform(ctx, layer.pivot, layer.move(t));
+        ctx.filter = whole.flash ? 'brightness(2.2)' : 'none';
+        ctx.drawImage(layer.sprite, layer.box.x * CELL, layer.box.y * CELL);
+        ctx.restore();
+      }
       ctx.restore();
     }
+    ctx.restore();
+    effects(ctx, t, spots);
+    if (picture.photo)
+      for (let i = 0; i < 14; i++) {
+        const age = (t * .5 + i / 14) % 1;
+        ctx.globalAlpha = sin(age * PI);
+        ctx.font = '40px serif';
+        ctx.fillText(['✨', '⭐', '❤️'][i % 3], (i * 211) % screen.width, screen.height * (1 - age));
+        ctx.globalAlpha = 1;
+      }
   };
   show = { screen, render, frame: 0 };
   let start;
