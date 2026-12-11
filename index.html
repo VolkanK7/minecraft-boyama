@@ -20,15 +20,18 @@
   .owner { font: 700 5px system-ui, sans-serif; text-anchor: end; fill: #222; stroke: #fff; stroke-width: 1.4; paint-order: stroke; }
   #selected { font-weight: 600; font-size: 14px; text-align: center; }
   main { flex: 1; min-height: 0; display: flex; gap: 6px; }
-  #stage { flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
+  #stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
   /* Resim 16:10; kalan alana sığan en büyük boyut. */
-  #board { position: relative; width: min(100cqw, 160cqh); aspect-ratio: 16 / 10; background: #fff; }
+  #unzoom { position: absolute; top: 8px; right: 8px; font-size: 18px; font-weight: 700; }
+  #board { overflow: hidden; position: relative; width: min(100cqw, 160cqh); aspect-ratio: 16 / 10; background: #fff; }
+  #board .layer { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .25s; }
+  #board canvas { image-rendering: pixelated; }
   #board canvas, #board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   #board canvas { touch-action: none; cursor: crosshair; }
   #board svg { pointer-events: none; }
   .lines, .mark { fill: none; stroke-linecap: square; }
-  .lines { stroke: #222; stroke-width: .35; }
-  .mark { stroke: #ff00c8; stroke-width: .8; }
+  .lines { stroke: #222; stroke-width: calc(.35px * var(--thin, 1)); }
+  .mark { stroke: #ff00c8; stroke-width: calc(.8px * var(--thin, 1)); }
   #pencils { display: grid; grid-template-columns: repeat(3, 40px); gap: 5px; align-content: safe center; overflow-y: auto; padding-top: 6px; }
   /* kalem: renkli gövde + sivri uç */
   .pencil { width: 40px; height: min(60px, 7.5vh); min-height: 0; padding: 0; border: 0; background: var(--c);
@@ -57,7 +60,7 @@
 <div id="selected" role="status"></div>
 <main>
   <div id="pencils"></div>
-  <div id="stage"><div id="board"></div></div>
+  <div id="stage"><div id="board"></div><button id="unzoom" hidden>🔍 Uzaklaş</button></div>
   <button id="sample"></button>
 </main>
 
@@ -333,7 +336,43 @@ for (const [title, { parts }] of Object.entries(PICTURES)) {
   parts.forEach((p, i) => console.assert(grid.some(r => r.includes(i + 1)), `${title}: görünmeyen parça ${p.name}`));
 }
 
+// Dokunulan hücreye bağlı, aynı parçadan hücreler (ör. tek bir göz).
+function component(grid, x, y) {
+  const id = grid[y][x], cells = [[x, y]], seen = new Set([y * W + x]);
+  let x0 = x, x1 = x, y0 = y, y1 = y;
+  for (let i = 0; i < cells.length; i++) {
+    const [cx, cy] = cells[i];
+    x0 = Math.min(x0, cx); x1 = Math.max(x1, cx); y0 = Math.min(y0, cy); y1 = Math.max(y1, cy);
+    for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]])
+      if (grid[ny]?.[nx] === id && !seen.has(ny * W + nx)) { seen.add(ny * W + nx); cells.push([nx, ny]); }
+  }
+  return { id, x, y, cells, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+const isSmall = c => c.id !== 0 && c.w <= 14 && c.h <= 14;
+// Parmak küçük parçayı ıskalayabilir: yakındaki (3 hücre) küçük parçayı da kabul et.
+// Seçili parçaya dokunuluyorsa komşu küçük parçaya atlanmaz.
+function smallTarget(grid, x, y, selected) {
+  const own = component(grid, x, y);
+  if (isSmall(own)) return own;
+  if (own.id === selected) return null;
+  const near = [];
+  for (let dy = -3; dy <= 3; dy++)
+    for (let dx = -3; dx <= 3; dx++)
+      if (grid[y + dy]?.[x + dx]) near.push([dx * dx + dy * dy, x + dx, y + dy]);
+  for (const [, nx, ny] of near.sort((a, b) => a[0] - b[0])) {
+    const c = component(grid, nx, ny);
+    if (isSmall(c)) return c;
+  }
+  return null;
+}
+{
+  const g = Array.from({ length: H }, () => Array(W).fill(0));
+  g[10][10] = g[10][11] = 1;
+  console.assert(component(g, 10, 10).cells.length === 2 && smallTarget(g, 13, 10, null).id === 1, 'küçük parça bulunamadı');
+}
+
 const $ = id => document.getElementById(id);
+let zoom = null; // yakınlaştırılmışsa { part, k }
 let color = COLORS['Kırmızı'], erasing = false, current, active, last;
 
 function addButton(parent, label, onClick) {
@@ -378,14 +417,26 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   sctx.scale(CELL, CELL);
   sctx.lineWidth = .3;
   sctx.stroke(new Path2D(outline(keys)));
-  const picture = { sample, canvas, svg, grid, mark, names, id: null, clip: null };
+  const layer = document.createElement('div');
+  layer.className = 'layer';
+  layer.append(canvas, svg);
+  const picture = { layer, sample, canvas, svg, grid, mark, names, id: null, clip: null };
   canvas.onpointerdown = e => {
     e.preventDefault();
     const p = point(e);
     const x = Math.min(W - 1, Math.max(0, Math.floor(p[0] / CELL)));
     const y = Math.min(H - 1, Math.max(0, Math.floor(p[1] / CELL)));
-    // Dokunulan parça seçilir ve aynı dokunuşla boyanır; boya o parçanın dışına taşmaz.
-    if (grid[y][x] !== picture.id) select(picture, grid[y][x]);
+    // Yakınlaştırılmışken seçim değişmez: her dokunuş seçili parçayı boyar.
+    if (!zoom) {
+      const small = smallTarget(grid, x, y, picture.id);
+      // Küçük parça: önce yakınlaştır, boyama sonraki dokunuşta (görüntü parmağın altında kayar).
+      if (small) {
+        if (small.id !== picture.id) select(picture, small.id);
+        return zoomTo(small);
+      }
+      // Dokunulan parça seçilir ve aynı dokunuşla boyanır; boya o parçanın dışına taşmaz.
+      if (grid[y][x] !== picture.id) select(picture, grid[y][x]);
+    }
     // En son dokunan parmak çizer: ekrana yaslanan avuç içi sonraki dokunuşları engellemez.
     active = e.pointerId;
     canvas.setPointerCapture(active);
@@ -393,10 +444,12 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
     draw(p);
   };
   canvas.onpointermove = e => { if (e.pointerId === active && canvas.hasPointerCapture(active)) draw(point(e)); };
+  canvas.onpointerup = e => { if (e.pointerId === active) zoomOutIfDone(); };
   addButton('pictures', title, b => {
     press(b, [...$('pictures').children]);
     current = picture;
-    $('board').replaceChildren(canvas, svg);
+    $('board').replaceChildren(layer);
+    zoomOut();
     $('sample').replaceChildren('Örnek (büyütmek için dokun)', sample);
     pickSampleColor();
     showSelection();
@@ -430,6 +483,35 @@ function showSelection() {
     : `Seçili: ${current.names[current.id]}. Örnekteki renk: ${sampleOf(current.names[current.id])}.`;
 }
 
+function zoomTo(part) {
+  const k = Math.min(8, W / (part.w + 8), H / (part.h + 8));
+  const clamp = (v, size) => Math.min(0, Math.max(size - size * k, v));
+  const tx = clamp(W / 2 - (part.x0 + part.w / 2) * k, W), ty = clamp(H / 2 - (part.y0 + part.h / 2) * k, H);
+  zoom = { part, k };
+  current.layer.style.setProperty('--thin', 2 / k); // çizgiler yakında kalınlaşmasın
+  current.layer.style.transform = `translate(${tx / W * 100}%, ${ty / H * 100}%) scale(${k})`;
+  $('unzoom').hidden = false;
+  $('selected').textContent += ' Boya; bitince uzaklaşır.';
+}
+function zoomOut() {
+  zoom = null;
+  current.layer.style.transform = '';
+  current.layer.style.removeProperty('--thin');
+  $('unzoom').hidden = true;
+  showSelection();
+}
+// Yakınlaştırılan parçanın hemen her hücresi boyandıysa geri dön.
+function zoomOutIfDone() {
+  if (!zoom || erasing) return;
+  const { part } = zoom, w = part.w * CELL;
+  const data = current.canvas.getContext('2d').getImageData(part.x0 * CELL, part.y0 * CELL, w, part.h * CELL).data;
+  const painted = part.cells.filter(([x, y]) =>
+    data[(((y - part.y0) * CELL + CELL / 2) * w + (x - part.x0) * CELL + CELL / 2) * 4 + 3] > 0);
+  if (painted.length < part.cells.length * .9) return;
+  const done = zoom;
+  setTimeout(() => { if (zoom === done) zoomOut(); }, 500);
+}
+
 function point(e) {
   const c = e.target, r = c.getBoundingClientRect();
   return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height];
@@ -440,7 +522,7 @@ function draw(p) {
   ctx.clip(current.clip);
   ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
   ctx.strokeStyle = texture(ctx, color);
-  ctx.lineWidth = $('size').value;
+  ctx.lineWidth = $('size').value / Math.sqrt(zoom?.k ?? 1); // ekranda kalın: küçük parça birkaç sürüşte dolar
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath();
   ctx.moveTo(...last);
@@ -482,6 +564,7 @@ $('full').hidden = !document.fullscreenEnabled;
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
 document.onfullscreenchange = () => $('full').textContent = document.fullscreenElement ? '✖ Tam ekrandan çık' : '⛶ Tam ekran';
 
+$('unzoom').onclick = zoomOut;
 $('sample').onclick = () => $('sample').classList.toggle('big');
 
 $('pictures').firstChild.click();
