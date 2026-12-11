@@ -13,84 +13,112 @@
 <title>Minecraft Boyama</title>
 <style>
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; padding: 6px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 6px;
     background: #7ec0ee; font-family: system-ui, sans-serif; overflow: hidden; user-select: none;
     -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
     touch-action: manipulation; overscroll-behavior: none; }
-  button { cursor: pointer; border: 3px solid #333; background: #ddd; font: inherit; padding: 4px 10px; min-height: 44px; color: #000; }
-  #size { width: 150px; height: 44px; vertical-align: middle; }
-  button[aria-pressed="true"] { background: #fff; border-color: #fff; outline: 3px solid #000; }
-  .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
-  [hidden] { display: none !important; }
-  #pictures { gap: 6px; }
-  #pictures button { font-size: 13px; padding: 2px 6px; min-height: 36px; }
-  #brush, #bucket, #eraser, #sticker, #numbers, #undo, #sound, #download, #clear, #full, #stickers button { font-size: 22px; min-width: 48px; }
-  .nums text { font: 700 var(--fs) system-ui, sans-serif; fill: #555; text-anchor: middle; dominant-baseline: central; }
-  .nums { display: none; }
-  .numbers .nums { display: inline; }
-  .numbers .pencil::after { content: attr(data-n); color: #fff; font: 700 16px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-  .squares { fill: none; stroke: #ccc; stroke-width: .15; }
-  #party { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
-  #party b { position: absolute; inset: 40% 0 auto; text-align: center; font: 900 clamp(36px, 10vmin, 90px) 'Arial Black', system-ui, sans-serif; color: #ffd83d; -webkit-text-stroke: 8px #4a2a0a; paint-order: stroke fill; }
-  #party span { position: absolute; top: -10%; font-size: 34px; animation: fall linear forwards; }
-  @keyframes fall { to { transform: translateY(125vh) rotate(360deg); } }
-  .owner { margin: 0; text-align: center; line-height: 1.15; font-size: clamp(28px, 6vmin, 64px); letter-spacing: 3px;
+  button { cursor: pointer; border: 3px solid #333; border-radius: 14px; background: #fff; font: inherit; font-weight: 700; padding: 4px 10px; min-height: 52px; color: #000; }
+  button[aria-pressed="true"] { background: #ffd83d; outline: 4px solid #000; }
+  header { display: flex; align-items: center; gap: 8px; }
+  header button { font-size: 20px; flex: none; }
+  .title { flex: 1; min-width: 0; text-align: center; }
+  .owner { margin: 0; line-height: 1.15; font-size: clamp(22px, 5vmin, 48px); letter-spacing: 2px;
     font-family: 'Arial Black', system-ui, sans-serif; font-weight: 900; color: #ffd83d;
-    -webkit-text-stroke: 6px #4a2a0a; paint-order: stroke fill; text-shadow: 0 4px 0 #b36b00, 0 8px 0 rgb(0 0 0 / .25); padding-bottom: 6px; }
-  #selected { font-weight: 600; font-size: 14px; text-align: center; }
-  main { flex: 1; min-height: 0; display: flex; gap: 6px; }
+    -webkit-text-stroke: 5px #4a2a0a; paint-order: stroke fill; text-shadow: 0 3px 0 #b36b00; }
+  #selected { font-weight: 600; font-size: 15px; }
+  main { flex: 1; min-height: 0; display: flex; gap: 8px; }
   #stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
   /* Resim 16:10; kalan alana sığan en büyük boyut. */
-  #unzoom { position: absolute; top: 8px; right: 8px; font-size: 18px; font-weight: 700; }
   #board { overflow: hidden; position: relative; width: min(100cqw, 160cqh); aspect-ratio: 16 / 10; background: #fff; }
   #board .layer { position: absolute; inset: 0; transform-origin: 0 0; transition: transform .25s; }
-  #board canvas { image-rendering: pixelated; }
+  #board canvas { image-rendering: pixelated; touch-action: none; cursor: crosshair; }
   #board canvas, #board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #board canvas { touch-action: none; cursor: crosshair; }
   #board svg { pointer-events: none; }
   .lines, .mark { fill: none; stroke-linecap: square; }
   .lines { stroke: #222; stroke-width: calc(.35px * var(--thin, 1)); }
   .mark { stroke: #ff00c8; stroke-width: calc(.8px * var(--thin, 1)); }
+  .squares { fill: none; stroke: #ccc; stroke-width: .15; }
+  .nums { display: none; }
+  .numbers .nums { display: inline; }
+  .nums text { font: 700 var(--fs) system-ui, sans-serif; fill: #555; text-anchor: middle; dominant-baseline: central; }
   #pencils { display: grid; grid-template-columns: repeat(3, 40px); gap: 5px; align-content: safe center; overflow-y: auto; padding-top: 6px; }
   /* kalem: renkli gövde + sivri uç */
-  .pencil { width: 40px; height: min(60px, 6.4vh); min-height: 0; padding: 0; border: 0; background: var(--c);
+  .pencil { width: 40px; height: min(60px, 8.5vh); min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--c);
     clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
   .pencil[aria-pressed="true"] { background: var(--c); outline: 0; transform: translateY(-5px); box-shadow: inset 0 -10px 0 #fff, inset 0 -14px 0 #000; }
-  #sample { align-self: center; width: clamp(150px, 17vw, 380px); padding: 4px; font-size: 13px; background: #fff; }
+  .numbers .pencil::after { content: attr(data-n); color: #fff; font: 700 16px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  aside { width: clamp(140px, 16vw, 300px); display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow-y: auto; padding: 4px; }
+  #sample { padding: 4px; font-size: 13px; background: #fff; flex: none; }
   #sample canvas { display: block; width: 100%; }
-  #sample.big { position: fixed; inset: 0; margin: auto; z-index: 1; width: min(96vw, 140vh); height: fit-content; }
-  /* dik ekran: kalemler ve örnek resmin üstünde */
+  #sample.big { position: fixed; inset: 0; margin: auto; z-index: 4; width: min(96vw, 140vh); height: fit-content; }
+  #tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #tools button { font-size: 28px; min-height: min(64px, 10vh); padding: 0; }
+  #sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #sizes button { display: grid; place-items: center; padding: 0; min-height: 48px; }
+  #sizes i { width: var(--d); height: var(--d); border-radius: 50%; background: #333; }
+  #stickers { position: absolute; bottom: 6px; left: 0; right: 0; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  #stickers button { font-size: 28px; min-width: 56px; }
+  #menu { position: fixed; top: 66px; right: 6px; z-index: 3; display: grid; gap: 8px; padding: 10px; background: #5a9fd0; border: 3px solid #333; border-radius: 16px; }
+  #menu button { font-size: 20px; text-align: left; }
+  #gallery { position: fixed; inset: 0; z-index: 5; background: #7ec0ee; overflow-y: auto; padding: 12px; }
+  #gallery h2 { margin: 0 0 12px; text-align: center; }
+  #pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  #pictures button { padding: 8px; font-size: 18px; }
+  #pictures canvas { display: block; width: 100%; margin-bottom: 4px; border-radius: 8px; }
+  #party { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+  #party b { position: absolute; inset: 40% 0 auto; text-align: center; font: 900 clamp(36px, 10vmin, 90px) 'Arial Black', system-ui, sans-serif; color: #ffd83d; -webkit-text-stroke: 8px #4a2a0a; paint-order: stroke fill; }
+  #party span { position: absolute; top: -10%; font-size: 34px; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(125vh) rotate(360deg); } }
+  /* dik ekran: örnek ve araçlar resmin altında, kalemler en altta */
   @media (orientation: portrait) {
     main { flex-direction: column; }
-    #pencils { display: flex; flex-wrap: wrap; justify-content: center; }
+    #stage { order: -2; }
+    aside { order: -1; width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; }
+    #sample { width: min(34vw, 22vh * 1.6); }
+    #tools { grid-template-columns: repeat(3, 64px); }
+    #sizes { grid-template-columns: 56px; }
+    #pencils { display: flex; flex-wrap: wrap; justify-content: center; overflow: visible; }
     .pencil { height: 52px; }
-    #sample { order: -1; width: min(55vw, 30vh * 1.6); }
   }
 </style>
 </head>
 <body>
-<div class="bar" id="pictures"></div>
-<div class="bar">
-  <button id="undo" title="Geri al" aria-label="Geri al">↩️</button>
-  <button id="brush" title="Kalem" aria-label="Kalem" aria-pressed="true">🖍️</button>
-  <button id="bucket" title="Boya kovası" aria-label="Boya kovası" aria-pressed="false">🎨</button>
-  <button id="eraser" title="Silgi" aria-label="Silgi" aria-pressed="false">🧽</button>
-  <button id="sticker" title="Sticker" aria-label="Sticker" aria-pressed="false">⭐</button>
-  <button id="numbers" title="Numaraya göre boya" aria-label="Numaraya göre boya" aria-pressed="false">🔢</button>
-  <input id="size" type="range" min="8" max="90" value="30" aria-label="Kalınlık">
-  <button id="sound" title="Ses" aria-label="Ses">🔊</button>
-  <button id="download" title="Resmi indir" aria-label="Resmi indir">💾</button>
-  <button id="clear" title="Temizle" aria-label="Temizle">🗑️</button>
-  <button id="full" title="Tam ekran" aria-label="Tam ekran">⛶</button>
-</div>
-<div class="bar" id="stickers" hidden></div>
-<h1 class="owner">⭐ Kuzey Karakuş ⭐</h1>
-<div id="selected" role="status"></div>
+<header>
+  <button id="home">🖼️ Resimler</button>
+  <div class="title">
+    <h1 class="owner">⭐ Kuzey Karakuş ⭐</h1>
+    <div id="selected" role="status"></div>
+  </div>
+  <button id="gear" aria-label="Ayarlar" aria-pressed="false">⚙️</button>
+</header>
 <main>
   <div id="pencils"></div>
-  <div id="stage"><div id="board"></div><button id="unzoom" hidden>🔍 Uzaklaş</button></div>
-  <button id="sample"></button>
+  <div id="stage"><div id="board"></div><div id="stickers" hidden></div></div>
+  <aside>
+    <button id="sample"></button>
+    <div id="tools">
+      <button id="brush" aria-label="Kalem" aria-pressed="true">🖍️</button>
+      <button id="bucket" aria-label="Boya kovası" aria-pressed="false">🎨</button>
+      <button id="eraser" aria-label="Silgi" aria-pressed="false">🧽</button>
+      <button id="sticker" aria-label="Sticker" aria-pressed="false">⭐</button>
+      <button id="zoom" aria-label="Büyüteç" aria-pressed="false">🔍</button>
+      <button id="undo" aria-label="Geri al">↩️</button>
+    </div>
+    <div id="sizes"></div>
+  </aside>
 </main>
+<div id="menu" hidden>
+  <button id="numbers" aria-pressed="false">🔢 Numaralı boyama</button>
+  <button id="sound"></button>
+  <button id="download">💾 Resmi kaydet</button>
+  <button id="clear">🗑️ Temizle</button>
+  <button id="full">⛶ Tam ekran</button>
+</div>
+<div id="gallery" hidden>
+  <h2>Ne boyamak istersin?</h2>
+  <div id="pictures"></div>
+</div>
 <div id="party" aria-live="polite"></div>
 
 <script>
@@ -543,27 +571,34 @@ function component(grid, x, y) {
   }
   return { id, x, y, cells, x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
-const isSmall = c => c.id !== 0 && c.w <= 14 && c.h <= 14;
-// Parmak küçük parçayı ıskalayabilir: yakındaki (3 hücre) küçük parçayı da kabul et.
-// Seçili parçaya dokunuluyorsa komşu küçük parçaya atlanmaz.
-function smallTarget(grid, x, y, selected) {
+// Küçük parça: parmakla boyanamaz, tek dokunuşla dolar.
+const isSmall = c => c.id !== 0 && c.w <= 10 && c.h <= 10;
+// Dokunulan parça her zaman kazanır. Yalnız boşluğa dokunulursa 1 hücre yanındaki küçük parça seçilir.
+function target(grid, x, y) {
   const own = component(grid, x, y);
-  if (isSmall(own)) return own;
-  if (own.id === selected) return null;
-  const near = [];
-  for (let dy = -3; dy <= 3; dy++)
-    for (let dx = -3; dx <= 3; dx++)
-      if (grid[y + dy]?.[x + dx]) near.push([dx * dx + dy * dy, x + dx, y + dy]);
-  for (const [, nx, ny] of near.sort((a, b) => a[0] - b[0])) {
-    const c = component(grid, nx, ny);
+  if (own.id !== 0) return own;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!grid[y + dy]?.[x + dx]) continue;
+    const c = component(grid, x + dx, y + dy);
     if (isSmall(c)) return c;
   }
-  return null;
+  return own;
 }
 {
   const g = Array.from({ length: H }, () => Array(W).fill(0));
   g[10][10] = g[10][11] = 1;
-  console.assert(component(g, 10, 10).cells.length === 2 && smallTarget(g, 13, 10, null).id === 1, 'küçük parça bulunamadı');
+  console.assert(target(g, 12, 10).id === 1 && target(g, 14, 10).id === 0, 'küçük parça seçimi bozuk');
+  // Her parçanın her hücresi kendisini seçmeli (örümcek kafasını gözleri kapmasın).
+  for (const [title, { parts }] of Object.entries(PICTURES)) {
+    const { grid } = build(parts), seen = new Set();
+    grid.forEach((row, y) => row.forEach((id, x) => {
+      if (!id || seen.has(y * W + x)) return;
+      const c = component(grid, x, y);
+      for (const [cx, cy] of c.cells) seen.add(cy * W + cx);
+      const own = c.cells.filter(([cx, cy]) => target(grid, cx, cy).id === id).length;
+      console.assert(own === c.cells.length, `${title}: zor seçilen parça ${parts[id - 1].name}`);
+    }));
+  }
 }
 
 const $ = id => document.getElementById(id);
@@ -584,7 +619,7 @@ function load(title, canvas) {
   img.onload = () => canvas.getContext('2d').drawImage(img, 0, 0);
   img.src = data;
 }
-let zoom = null; // yakınlaştırılmışsa { part, k }
+let zoomed = false, aiming = false, size = 40;
 let tool = 'brush', sticker = '⭐', numbers = false;
 
 // Boyanmış hücre oranı (hücre ortasındaki piksele bakar).
@@ -756,29 +791,24 @@ function wire(picture) {
     const p = point(e);
     const x = Math.min(W - 1, Math.max(0, Math.floor(p[0] / CELL)));
     const y = Math.min(H - 1, Math.max(0, Math.floor(p[1] / CELL)));
+    closeMenu();
+    // Büyüteç: bu dokunuş yalnız yaklaştırır, boyamaz.
+    if (aiming) return zoomTo(x, y);
     if (tool === 'sticker') {
       snapshot();
       stamp(p);
       return finish();
     }
-    // Yakınlaştırılmışken seçim değişmez: her dokunuş seçili parçayı boyar.
-    if (!picture.pixel && !zoom) {
-      const small = smallTarget(grid, x, y, picture.id);
-      // Küçük parça: önce yakınlaştır, boyama sonraki dokunuşta (görüntü parmağın altında kayar).
-      // Kova parçayı tek dokunuşla doldurduğu için yakınlaştırmaz.
-      if (small) {
-        if (small.id !== picture.id) select(picture, small.id);
-        if (tool !== 'bucket') return zoomTo(small);
-      } else if (grid[y][x] !== picture.id) {
-        // Dokunulan parça seçilir ve aynı dokunuşla boyanır; boya o parçanın dışına taşmaz.
-        select(picture, grid[y][x]);
-      }
+    let part = null;
+    if (!picture.pixel) {
+      part = target(grid, x, y);
+      if (part.id !== picture.id) select(picture, part.id);
     }
     snapshot();
-    if (tool === 'bucket' && !picture.pixel) {
-      fillPart();
-      finish();
-      return zoom && zoomOut();
+    if (part && (tool === 'bucket' || isSmall(part))) {
+      // Kova bütün parçayı, kalem ve silgi yalnız dokunulan küçük şekli doldurur.
+      fillPart(tool === 'bucket' ? null : part.cells);
+      return finish();
     }
     // En son dokunan parmak çizer: ekrana yaslanan avuç içi sonraki dokunuşları engellemez.
     active = e.pointerId;
@@ -792,10 +822,11 @@ function wire(picture) {
     if (e.timeStamp - lastSound > 130) { lastSound = e.timeStamp; dig(); }
     draw(point(e));
   };
-  canvas.onpointerup = e => { finish(); if (e.pointerId === active) zoomOutIfDone(); };
+  canvas.onpointerup = finish;
   canvas.onpointercancel = finish;
   load(title, canvas);
-  addButton('pictures', title, b => {
+  const button = addButton('pictures', title, b => {
+    $('gallery').hidden = true;
     press(b, [...$('pictures').children]);
     current = picture;
     $('board').replaceChildren(picture.layer);
@@ -805,13 +836,34 @@ function wire(picture) {
     pickSampleColor();
     showSelection();
   });
+  const thumb = document.createElement('canvas');
+  thumb.width = 320;
+  thumb.height = 200;
+  if (picture.sample) thumb.getContext('2d').drawImage(picture.sample, 0, 0, 320, 200);
+  else {
+    const t = thumb.getContext('2d');
+    t.fillStyle = '#fff';
+    t.fillRect(0, 0, 320, 200);
+    t.font = '90px serif';
+    t.textAlign = 'center';
+    t.textBaseline = 'middle';
+    t.fillText('✏️', 160, 100);
+  }
+  button.prepend(thumb);
 }
 
-function fillPart() {
+// cells verilirse yalnız o hücreler dolar (silgide silinir), yoksa seçili parçanın tamamı.
+function fillPart(cells) {
   const ctx = current.canvas.getContext('2d');
   ctx.save();
-  ctx.clip(current.clip);
-  ctx.fillStyle = texture(ctx, color);
+  let area = current.clip;
+  if (cells) {
+    area = new Path2D();
+    for (const [x, y] of cells) area.rect(x * CELL, y * CELL, CELL, CELL);
+  }
+  ctx.clip(area);
+  ctx.globalCompositeOperation = tool === 'eraser' ? 'destination-out' : 'source-over';
+  ctx.fillStyle = tool === 'eraser' ? '#000' : texture(ctx, color);
   ctx.fillRect(0, 0, W * CELL, H * CELL);
   ctx.restore();
   beep(330, .12, 0, 'triangle');
@@ -819,7 +871,7 @@ function fillPart() {
 }
 function stamp([x, y]) {
   const ctx = current.canvas.getContext('2d');
-  ctx.font = `${Number($('size').value) * 2 + 40}px serif`;
+  ctx.font = `${size * 2 + 40}px serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#000';
@@ -849,46 +901,39 @@ function pickSampleColor() {
   press($('pencils').children[Object.keys(COLORS).indexOf(name)], [...$('pencils').children]);
 }
 function showSelection() {
-  let text = 'Boyamak istediğin parçaya dokunup sürükle.';
-  if (current.pixel) text = 'Karelere dokunup kendi karakterini çiz.';
+  let text = 'Bir parçaya dokun ve boya!';
+  if (aiming) text = '🔍 Büyütmek istediğin yere dokun.';
+  else if (current.pixel) text = 'Karelere dokunup kendi karakterini çiz.';
   else if (current.id !== null) {
-    text = `Seçili: ${current.names[current.id]}. ` +
-      (numbers ? 'Üstündeki numaralı kalemi seç.' : `Örnekteki renk: ${sampleOf(current.names[current.id])}.`);
+    text = current.names[current.id] + (numbers ? ': numarasındaki kalemi seç.' : '');
   }
   $('selected').textContent = text;
 }
 
-// Hafif yakınlaştırma: parça küçüldükçe artar, çevresi görünür kalsın diye 1.5-3 arası.
-const zoomLevel = part => Math.min(3, Math.max(1.5, 18 / Math.max(part.w, part.h)));
-console.assert(zoomLevel({ w: 3, h: 2 }) === 3 && zoomLevel({ w: 9, h: 4 }) === 2 && zoomLevel({ w: 14, h: 14 }) === 1.5, 'zoom bozuk');
-function zoomTo(part) {
-  const k = zoomLevel(part);
-  const clamp = (v, size) => Math.min(0, Math.max(size - size * k, v));
-  const tx = clamp(W / 2 - (part.x0 + part.w / 2) * k, W), ty = clamp(H / 2 - (part.y0 + part.h / 2) * k, H);
-  zoom = { part, k };
-  current.layer.style.setProperty('--thin', 2 / k); // çizgiler yakında kalınlaşmasın
-  current.layer.style.transform = `translate(${tx / W * 100}%, ${ty / H * 100}%) scale(${k})`;
-  $('unzoom').hidden = false;
-  $('selected').textContent += ' Boya; bitince uzaklaşır.';
-}
-function zoomOut() {
-  zoom = null;
-  current.layer.style.transform = '';
-  current.layer.style.removeProperty('--thin');
-  $('unzoom').hidden = true;
+// Büyüteç yalnız düğmeyle açılır ve kapanır; kendiliğinden yaklaşıp uzaklaşmaz.
+const ZOOM = 2.5;
+function zoomTo(x, y) {
+  const clamp = (v, span) => Math.min(0, Math.max(span - span * ZOOM, v));
+  const tx = clamp(W / 2 - x * ZOOM, W), ty = clamp(H / 2 - y * ZOOM, H);
+  aiming = false;
+  zoomed = true;
+  current.layer.style.setProperty('--thin', 2 / ZOOM); // çizgiler yakında kalınlaşmasın
+  current.layer.style.transform = `translate(${tx / W * 100}%, ${ty / H * 100}%) scale(${ZOOM})`;
   showSelection();
 }
-// Yakınlaştırılan parçanın hemen her hücresi boyandıysa geri dön.
-function zoomOutIfDone() {
-  if (!zoom || tool === 'eraser') return;
-  const { part } = zoom, w = part.w * CELL;
-  const data = current.canvas.getContext('2d').getImageData(part.x0 * CELL, part.y0 * CELL, w, part.h * CELL).data;
-  const painted = part.cells.filter(([x, y]) =>
-    data[(((y - part.y0) * CELL + CELL / 2) * w + (x - part.x0) * CELL + CELL / 2) * 4 + 3] > 0);
-  if (painted.length < part.cells.length * .9) return;
-  const done = zoom;
-  setTimeout(() => { if (zoom === done) zoomOut(); }, 500);
+function zoomOut() {
+  zoomed = aiming = false;
+  current.layer.style.transform = '';
+  current.layer.style.removeProperty('--thin');
+  $('zoom').setAttribute('aria-pressed', 'false');
+  showSelection();
 }
+$('zoom').onclick = () => {
+  if (zoomed || aiming) return zoomOut();
+  aiming = true;
+  $('zoom').setAttribute('aria-pressed', 'true');
+  showSelection();
+};
 
 function point(e) {
   const c = e.target, r = c.getBoundingClientRect();
@@ -911,11 +956,11 @@ function draw(p) {
     ctx.clip(current.clip);
     ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
     ctx.strokeStyle = texture(ctx, color);
-    ctx.lineWidth = $('size').value / Math.sqrt(zoom?.k ?? 1); // ekranda kalın: küçük parça birkaç sürüşte dolar
+    ctx.lineWidth = size / (zoomed ? 1.6 : 1); // yakında ince çizgi: ayrıntı boyanabilsin
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(...last);
-    ctx.lineTo(...p);
+    ctx.lineTo(p[0] + .01, p[1]); // sürüklemeden tek dokunuş da nokta bıraksın
     ctx.stroke();
   }
   ctx.restore();
@@ -934,6 +979,13 @@ for (const emoji of ['⭐', '❤️', '💎', '🔥', '🌸', '👑', '⚔️', 
   b.setAttribute('aria-label', 'Sticker ' + emoji);
 }
 $('stickers').firstChild.click();
+for (const [label, value, dot] of [['İnce', 20, 10], ['Orta', 40, 18], ['Kalın', 70, 28]]) {
+  const b = addButton('sizes', '', btn => { size = value; press(btn, [...$('sizes').children]); });
+  b.setAttribute('aria-label', label + ' kalem ucu');
+  b.append(document.createElement('i'));
+  b.firstChild.style.setProperty('--d', dot + 'px');
+}
+$('sizes').children[1].click();
 Object.entries(COLORS).forEach(([name, value], i) => {
   const b = addButton('pencils', '', btn => {
     color = value;
@@ -954,7 +1006,7 @@ $('numbers').onclick = () => {
   document.body.classList.toggle('numbers', numbers);
   showSelection();
 };
-const showSound = () => $('sound').textContent = muted ? '🔇' : '🔊';
+const showSound = () => $('sound').textContent = muted ? '🔇 Ses kapalı' : '🔊 Ses açık';
 showSound();
 $('sound').onclick = () => {
   muted = !muted;
@@ -1018,21 +1070,30 @@ $('clear').onclick = () => {
 function disarm() {
   clearTimeout(armed);
   armed = null;
-  $('clear').textContent = '🗑️';
+  $('clear').textContent = '🗑️ Temizle';
 }
 
 // iPhone Safari tam ekranı desteklemez; orada düğme gizlenir.
 $('full').hidden = !document.fullscreenEnabled;
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-document.onfullscreenchange = () => $('full').textContent = document.fullscreenElement ? '✖' : '⛶';
+document.onfullscreenchange = () => $('full').textContent = document.fullscreenElement ? '✖ Tam ekrandan çık' : '⛶ Tam ekran';
 
-$('unzoom').onclick = zoomOut;
+function closeMenu() {
+  $('menu').hidden = true;
+  $('gear').setAttribute('aria-pressed', 'false');
+}
+$('gear').onclick = () => {
+  $('menu').hidden = !$('menu').hidden;
+  $('gear').setAttribute('aria-pressed', !$('menu').hidden);
+};
+$('home').onclick = () => { closeMenu(); $('gallery').hidden = false; };
 $('sample').onclick = () => $('sample').classList.toggle('big');
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 
 $('pictures').firstChild.click();
 $('pencils').firstChild.click();
+$('gallery').hidden = false; // açılışta çocuk resmini seçer
 </script>
 </body>
 </html>
