@@ -27,6 +27,7 @@
     font-family: 'Arial Black', system-ui, sans-serif; font-weight: 900; color: #ffd83d;
     -webkit-text-stroke: 5px #4a2a0a; paint-order: stroke fill; text-shadow: 0 3px 0 #b36b00; }
   #selected { font-weight: 600; font-size: 15px; }
+  #stars { font-size: 24px; letter-spacing: 2px; color: #ffd83d; -webkit-text-stroke: 3px #4a2a0a; paint-order: stroke fill; }
   main { flex: 1; min-height: 0; display: flex; gap: 8px; }
   #stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size; }
   /* Resim 16:10; kalan alana sığan en büyük boyut. */
@@ -44,9 +45,10 @@
   .nums text { font: 700 var(--fs) system-ui, sans-serif; fill: #555; text-anchor: middle; dominant-baseline: central; }
   #pencils { display: grid; grid-template-columns: repeat(3, 40px); gap: 5px; align-content: safe center; overflow-y: auto; padding-top: 6px; }
   /* kalem: renkli gövde + sivri uç */
-  .pencil { width: 40px; height: min(60px, 8.5vh); min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--c);
+  .pencil { width: 40px; height: min(60px, 7.4vh); min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--c);
     clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); }
   .pencil[aria-pressed="true"] { background: var(--c); outline: 0; transform: translateY(-5px); box-shadow: inset 0 -10px 0 #fff, inset 0 -14px 0 #000; }
+  .magic { order: -1; } /* sihirli kalemler en üstte */
   .numbers .pencil::after { content: attr(data-n); color: #fff; font: 700 16px system-ui, sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
   aside { width: clamp(140px, 16vw, 300px); display: flex; flex-direction: column; justify-content: center; gap: 10px; overflow-y: auto; padding: 4px; }
   #sample { padding: 4px; font-size: 13px; background: #fff; flex: none; }
@@ -93,7 +95,7 @@
   <button id="home">🖼️ Resimler</button>
   <div class="title">
     <h1 class="owner">⭐ Kuzey Karakuş ⭐</h1>
-    <div id="selected" role="status"></div>
+    <div><span id="stars" role="img"></span> <span id="selected" role="status"></span></div>
   </div>
   <button id="gear" aria-label="Ayarlar" aria-pressed="false">⚙️</button>
 </header>
@@ -508,6 +510,20 @@ function shade(hex, x, y) {
 console.assert(shade('#000000', 0, 0) >= 'rgb(0,0,0)' && !shade('#ffffff', 6, 2).includes('-'), 'shade bozuk');
 // Kalem, düz renk yerine bu dokuyla boyar. Doku tuvalin köşesine hizalı, yani hücrelerle çakışır.
 const patterns = {};
+// Sihirli kalemler: hücre rengi yerine göre değişir.
+const RAINBOW = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'];
+const MAGIC = {
+  gokkusagi: { name: 'Gökkuşağı', css: `linear-gradient(${RAINBOW})`,
+    cell: (x, y) => RAINBOW[Math.floor((x + y) % 32 * 6 / 32)] },
+  simli: { name: 'Simli', css: 'radial-gradient(#fff 15%, #0000 20%) 0 0 / 13px 13px, #f2b705',
+    cell: (x, y) => ((Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 4) % 9 ? '#f2b705' : '#fffbe0' },
+  elmas: { name: 'Elmas', css: 'repeating-linear-gradient(45deg, #3fd6cf 0 6px, #e0fffd 6px 9px)',
+    cell: (x, y) => {
+      const d = Math.abs(x % 8 - 4) + Math.abs(y % 8 - 4);
+      return d < 2 ? '#e0fffd' : d === 4 ? '#1f9e99' : '#3fd6cf';
+    } },
+};
+console.assert(MAGIC.gokkusagi.cell(31, 0) === RAINBOW[5] && MAGIC.elmas.cell(4, 4) === '#e0fffd', 'sihirli kalem bozuk');
 function texture(ctx, hex) {
   if (!patterns[hex]) {
     const tile = document.createElement('canvas'), n = 32;
@@ -515,7 +531,7 @@ function texture(ctx, hex) {
     const t = tile.getContext('2d');
     for (let y = 0; y < n; y++)
       for (let x = 0; x < n; x++) {
-        t.fillStyle = shade(hex, x, y);
+        t.fillStyle = shade(MAGIC[hex]?.cell(x, y) ?? hex, x, y);
         t.fillRect(x * CELL, y * CELL, CELL, CELL);
       }
     patterns[hex] = ctx.createPattern(tile, 'repeat');
@@ -605,12 +621,15 @@ function save(title, canvas) {
     $('selected').textContent = 'Kaydedilemedi: cihaz hafızası dolu ya da kayıt kapalı.';
   }
 }
-function load(title, canvas) {
+function load(title, canvas, loaded) {
   let data;
   try { data = localStorage.getItem(saveKey(title)); } catch { return; }
   if (!data) return;
   const img = new Image();
-  img.onload = () => canvas.getContext('2d').drawImage(img, 0, 0);
+  img.onload = () => {
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    loaded();
+  };
   img.src = data;
 }
 let zoomed = false, aiming = false, size = 40;
@@ -654,10 +673,21 @@ function celebrate() {
   [523, 659, 784, 1047].forEach((f, i) => beep(f, .25, i * .15, 'triangle'));
   setTimeout(() => party.replaceChildren(), 5000);
 }
-// Sahnenin tamamı boyanınca bir kez kutla.
+// Boyadıkça yıldızlar dolar; sahnenin %95'i boyanınca beşi de yanar.
+const DONE = .95;
+const starCount = ratio => Math.min(5, Math.floor(ratio / DONE * 5));
+console.assert(starCount(0) === 0 && starCount(.5) === 2 && starCount(DONE) === 5 && starCount(1) === 5, 'yıldız bozuk');
+function updateStars() {
+  $('stars').hidden = !!current.pixel;
+  if (current.pixel) return 0;
+  const ratio = coverage(current.canvas.getContext('2d').getImageData(0, 0, W * CELL, H * CELL).data, ALL_CELLS);
+  const n = starCount(ratio);
+  $('stars').textContent = '★'.repeat(n) + '☆'.repeat(5 - n);
+  $('stars').setAttribute('aria-label', `5 yıldızdan ${n} tanesi`);
+  return ratio;
+}
 function checkDone() {
-  if (current.pixel) return;
-  const done = coverage(current.canvas.getContext('2d').getImageData(0, 0, W * CELL, H * CELL).data, ALL_CELLS) >= .95;
+  const done = updateStars() >= DONE;
   if (done && !current.celebrated) celebrate();
   current.celebrated = done;
 }
@@ -676,6 +706,7 @@ function undo() {
     ctx.clearRect(0, 0, W * CELL, H * CELL);
     ctx.drawImage(img, 0, 0);
     save(picture.title, picture.canvas);
+    if (picture === current) updateStars();
   };
   img.src = data;
 }
@@ -818,13 +849,14 @@ function wire(picture) {
   };
   canvas.onpointerup = finish;
   canvas.onpointercancel = finish;
-  load(title, canvas);
+  load(title, canvas, () => { if (picture === current) updateStars(); });
   const button = addButton('pictures', title, b => {
     $('gallery').hidden = true;
     press(b, [...$('pictures').children]);
     current = picture;
     $('board').replaceChildren(picture.layer);
     zoomOut();
+    updateStars();
     $('sample').hidden = !!picture.pixel;
     if (picture.sample) $('sample').replaceChildren('Örnek (büyütmek için dokun)', picture.sample);
     pickSampleColor();
@@ -889,7 +921,7 @@ function select(picture, id) {
 }
 // Seçili parçanın örnek rengini kaleme alır. Numara modunda kalemi çocuk seçer.
 function pickSampleColor() {
-  if (numbers || current.id === null) return;
+  if (numbers || current.id === null || color in MAGIC) return; // sihirli kalem seçiliyse değişmez
   const name = sampleOf(current.names[current.id]);
   color = COLORS[name];
   press($('pencils').children[Object.keys(COLORS).indexOf(name)], [...$('pencils').children]);
@@ -993,6 +1025,16 @@ Object.entries(COLORS).forEach(([name, value], i) => {
   b.setAttribute('aria-label', `${name} kalem, numara ${i + 1}`);
 });
 
+for (const [key, { name, css }] of Object.entries(MAGIC)) {
+  const b = addButton('pencils', '', btn => {
+    color = key;
+    press(btn, [...$('pencils').children]);
+    if (tool === 'eraser' || tool === 'sticker') setTool('brush');
+  });
+  b.className = 'pencil magic';
+  b.style.setProperty('--c', css);
+  b.setAttribute('aria-label', name + ' sihirli kalem');
+}
 $('undo').onclick = undo;
 $('numbers').onclick = () => {
   numbers = !numbers;
@@ -1055,6 +1097,7 @@ $('clear').onclick = () => {
     current.celebrated = false;
     current.canvas.getContext('2d').clearRect(0, 0, W * CELL, H * CELL);
     save(current.title, current.canvas);
+    updateStars();
     disarm();
   } else {
     $('clear').textContent = '❗ Emin misin?';
