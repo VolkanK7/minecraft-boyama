@@ -65,6 +65,9 @@
   #menu button { font-size: 20px; text-align: left; }
   #gallery { position: fixed; inset: 0; z-index: 5; background: #7ec0ee; overflow-y: auto; padding: 12px; }
   #gallery h2 { margin: 0 0 12px; text-align: center; }
+  #addPhoto { display: block; margin: 0 auto 14px; font-size: 20px; }
+  #tools #play { grid-column: 1 / -1; font-size: 18px; min-height: 52px; }
+  #board canvas.show { z-index: 1; background: #fff; }
   #pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
   #pictures button { padding: 8px; font-size: 18px; }
   #pictures canvas { display: block; width: 100%; margin-bottom: 4px; border-radius: 8px; }
@@ -84,6 +87,7 @@
     aside { order: -1; width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; }
     #sample { width: min(34vw, 22vh * 1.6); }
     #tools { grid-template-columns: repeat(3, 64px); }
+    #tools #play { font-size: 16px; }
     #sizes { grid-template-columns: 56px; }
     #pencils { display: flex; flex-wrap: wrap; justify-content: center; overflow: visible; }
     .pencil { height: 52px; }
@@ -111,6 +115,7 @@
       <button id="sticker" aria-label="Sticker" aria-pressed="false">⭐</button>
       <button id="zoom" aria-label="Büyüteç" aria-pressed="false">🔍</button>
       <button id="undo" aria-label="Geri al">↩️</button>
+      <button id="play">▶️ Canlandır</button>
     </div>
     <div id="sizes"></div>
   </aside>
@@ -121,9 +126,12 @@
   <button id="download">💾 Resmi kaydet</button>
   <button id="clear">🗑️ Temizle</button>
   <button id="full">⛶ Tam ekran</button>
+  <button id="forget" hidden>❌ Bu fotoğrafı sil</button>
 </div>
 <div id="gallery" hidden>
   <h2>Ne boyamak istersin?</h2>
+  <button id="addPhoto">📷 Fotoğraftan boyama yap</button>
+  <input id="photo" type="file" accept="image/*" hidden>
   <div id="pictures"></div>
 </div>
 <div id="party" aria-live="polite"></div>
@@ -497,7 +505,8 @@ const SAMPLE = {
   'Ejderha kafası': 'Siyah', 'Ejderha boynuzları': 'Gri', 'Ejderha gözleri': 'Açık mor', 'Ejderha ağzı': 'Koyu gri',
   'Ejderha burun delikleri': 'Mor',
 };
-const sampleOf = name => SAMPLE[name.replace('Küçük creeper', 'Creeper')];
+// Fotoğraf sahnelerinde parça adı doğrudan renk adıdır.
+const sampleOf = name => SAMPLE[name.replace('Küçük creeper', 'Creeper')] ?? name;
 
 // Gerçek oyundaki gibi piksel gölgesi: her 2x2 hücrelik "piksel" biraz açık ya da koyu.
 const SHADES = [-26, -14, -6, 0, 0, 8, 16];
@@ -680,7 +689,7 @@ console.assert(starCount(0) === 0 && starCount(.5) === 2 && starCount(DONE) === 
 function updateStars() {
   $('stars').hidden = !!current.pixel;
   if (current.pixel) return 0;
-  const ratio = coverage(current.canvas.getContext('2d').getImageData(0, 0, W * CELL, H * CELL).data, ALL_CELLS);
+  const ratio = coverage(current.canvas.getContext('2d').getImageData(0, 0, W * CELL, H * CELL).data, current.cells ?? ALL_CELLS);
   const n = starCount(ratio);
   $('stars').textContent = '★'.repeat(n) + '☆'.repeat(5 - n);
   $('stars').setAttribute('aria-label', `5 yıldızdan ${n} tanesi`);
@@ -688,7 +697,11 @@ function updateStars() {
 }
 function checkDone() {
   const done = updateStars() >= DONE;
-  if (done && !current.celebrated) celebrate();
+  if (done && !current.celebrated) {
+    celebrate();
+    const picture = current;
+    setTimeout(() => { if (current === picture && $('gallery').hidden) play(); }, 2500); // kutlamadan sonra canlanır
+  }
   current.celebrated = done;
 }
 
@@ -698,6 +711,7 @@ function snapshot() {
   if (current.history.length > 20) current.history.shift();
 }
 function undo() {
+  stopShow();
   const picture = current, data = picture.history.pop();
   if (!data) return;
   const img = new Image();
@@ -755,7 +769,7 @@ function press(selected, group) {
 
 // Her resmin kendi tuvali var: resim değişince boyama kaybolmaz.
 const svgEl = tag => document.createElementNS('http://www.w3.org/2000/svg', tag);
-for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
+function addScene(title, bg, parts, extra) {
   const canvas = document.createElement('canvas');
   canvas.width = W * CELL;
   canvas.height = H * CELL;
@@ -782,9 +796,11 @@ for (const [title, { bg, parts }] of Object.entries(PICTURES)) {
   const layer = document.createElement('div');
   layer.className = 'layer';
   layer.append(canvas, svg);
-  const picture = { title, layer, sample, canvas, svg, grid, mark, names, lines: outline(keys), history: [], id: null, clip: null };
+  const picture = { title, layer, sample, canvas, svg, grid, mark, names, lines: outline(keys), history: [], id: null, clip: null, keys, ...extra };
   wire(picture);
+  return picture;
 }
+for (const [title, { bg, parts }] of Object.entries(PICTURES)) addScene(title, bg, parts);
 
 // Kendi karakterini çiz: boş kare ızgara, dokunulan kare tamamen dolar.
 const SQUARE = 5 * CELL; // 32x20 kare
@@ -850,10 +866,12 @@ function wire(picture) {
   canvas.onpointerup = finish;
   canvas.onpointercancel = finish;
   load(title, canvas, () => { if (picture === current) updateStars(); });
-  const button = addButton('pictures', title, b => {
+  const button = picture.button = addButton('pictures', picture.label ?? title, b => {
     $('gallery').hidden = true;
     press(b, [...$('pictures').children]);
+    stopShow();
     current = picture;
+    $('forget').hidden = !picture.photo;
     $('board').replaceChildren(picture.layer);
     zoomOut();
     updateStars();
@@ -995,6 +1013,7 @@ function draw(p) {
 
 const TOOLS = ['brush', 'bucket', 'eraser', 'sticker'];
 function setTool(name) {
+  stopShow();
   tool = name;
   press($(name), TOOLS.map($));
   $('stickers').hidden = name !== 'sticker';
@@ -1123,10 +1142,261 @@ $('gear').onclick = () => {
   $('menu').hidden = !$('menu').hidden;
   $('gear').setAttribute('aria-pressed', !$('menu').hidden);
 };
-$('home').onclick = () => { closeMenu(); $('gallery').hidden = false; };
+$('home').onclick = () => { closeMenu(); stopShow(); $('gallery').hidden = false; };
 $('sample').onclick = () => $('sample').classList.toggle('big');
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+
+// ---- Fotoğraftan boyama: resim cihazdan çıkmaz, burada kalem renklerine çevrilir.
+const BLOCK = 4, COLS = W / BLOCK, ROWS = H / BLOCK, NAMES = Object.keys(COLORS);
+const RGB = Object.values(COLORS).map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
+// Göze yakın renk farkı ("redmean").
+function nearest([r, g, b], allowed) {
+  const far = i => {
+    const [R, G, B] = RGB[i], m = (r + R) / 2;
+    return (2 + m / 256) * (r - R) ** 2 + 4 * (g - G) ** 2 + (2 + (255 - m) / 256) * (b - B) ** 2;
+  };
+  return allowed.reduce((best, i) => far(i) < far(best) ? i : best);
+}
+const EVERY = NAMES.map((_, i) => i);
+console.assert(NAMES[nearest([250, 10, 10], EVERY)] === 'Kırmızı' && NAMES[nearest([3, 3, 3], EVERY)] === 'Siyah', 'renk eşleme bozuk');
+// Hiçbir komşusuna benzemeyen tek kareyi komşu rengine katar: parmakla boyanabilsin.
+function despeckle(cells, cols) {
+  return cells.map((v, i) => {
+    if (v < 0) return v;
+    const near = [i % cols ? i - 1 : -1, i % cols < cols - 1 ? i + 1 : -1, i - cols, i + cols].map(n => cells[n]).filter(n => n >= 0);
+    if (!near.length || near.includes(v)) return v;
+    const count = n => near.filter(m => m === n).length;
+    return near.reduce((best, n) => count(n) > count(best) ? n : best);
+  });
+}
+console.assert(despeckle([1, 1, 1, 1, 2, 1, 1, 1, 1], 3).every(v => v === 1), 'leke temizleme bozuk');
+function photoCells(img) {
+  const c = document.createElement('canvas');
+  c.width = COLS;
+  c.height = ROWS;
+  const ctx = c.getContext('2d');
+  const k = Math.min(COLS / img.width, ROWS / img.height);
+  const w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k));
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, Math.floor((COLS - w) / 2), Math.floor((ROWS - h) / 2), w, h);
+  const d = ctx.getImageData(0, 0, COLS, ROWS).data;
+  const pixels = Array.from({ length: COLS * ROWS }, (_, i) => {
+    if (d[i * 4 + 3] < 128) return null; // resmin kapsamadığı kenar
+    const rgb = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]], grey = (rgb[0] + rgb[1] + rgb[2]) / 3;
+    return rgb.map(v => Math.min(255, Math.max(0, grey + (v - grey) * 1.25))); // soluk fotoğraf canlansın
+  });
+  // Çocuk için en çok 12 renk.
+  const count = new Map();
+  for (const p of pixels) if (p) { const i = nearest(p, EVERY); count.set(i, (count.get(i) ?? 0) + 1); }
+  const allowed = [...count].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([i]) => i);
+  return despeckle(pixels.map(p => p ? nearest(p, allowed) : -1), COLS);
+}
+function addPhotoScene({ id, cells }) {
+  const rects = new Map();
+  cells.forEach((color, i) => {
+    if (color < 0) return;
+    if (!rects.has(color)) rects.set(color, []);
+    rects.get(color).push([(i % COLS) * BLOCK, Math.floor(i / COLS) * BLOCK, BLOCK, BLOCK]);
+  });
+  const parts = [...rects].map(([color, list]) => part(NAMES[color], list));
+  const inside = [];
+  cells.forEach((color, i) => {
+    if (color < 0) return;
+    for (let y = 0; y < BLOCK; y++)
+      for (let x = 0; x < BLOCK; x++) inside.push([(i % COLS) * BLOCK + x, Math.floor(i / COLS) * BLOCK + y]);
+  });
+  return addScene('Fotoğrafım ' + id, 'Beyaz', parts, { photo: id, label: 'Fotoğrafım', cells: inside });
+}
+function storedPhotos() {
+  try { return JSON.parse(localStorage.getItem('boyama:foto')) ?? []; } catch { return []; }
+}
+storedPhotos().forEach(addPhotoScene);
+
+$('addPhoto').onclick = () => $('photo').click();
+$('photo').onchange = () => {
+  const file = $('photo').files[0];
+  $('photo').value = '';
+  if (!file) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onerror = () => alert('Bu resim açılamadı. Başka bir resim dene.');
+  img.onload = () => {
+    const scene = { id: Date.now(), cells: photoCells(img) };
+    URL.revokeObjectURL(url);
+    try {
+      localStorage.setItem('boyama:foto', JSON.stringify([...storedPhotos(), scene]));
+    } catch {
+      alert('Hafıza dolu: fotoğraf uygulama kapanınca kaybolur. Eski fotoğraflardan birini silebilirsin.');
+    }
+    addPhotoScene(scene).button.click();
+  };
+  img.src = url;
+};
+
+let forgetArmed;
+function disarmForget() {
+  clearTimeout(forgetArmed);
+  forgetArmed = null;
+  $('forget').textContent = '❌ Bu fotoğrafı sil';
+}
+$('forget').onclick = () => {
+  if (!forgetArmed) {
+    $('forget').textContent = '❗ Emin misin?';
+    forgetArmed = setTimeout(disarmForget, 3000);
+    return;
+  }
+  disarmForget();
+  const { photo, title, button } = current;
+  try {
+    localStorage.setItem('boyama:foto', JSON.stringify(storedPhotos().filter(p => p.id !== photo)));
+    localStorage.removeItem(saveKey(title));
+  } catch { /* kayıt kapalıysa silinecek bir şey de yok */ }
+  button.remove();
+  closeMenu();
+  $('pictures').children[0].click();
+  $('gallery').hidden = false;
+};
+
+// ---- Canlandırma: boyanan parçalar karakter karakter kesilip oynatılır.
+const wave = Math.sin, hop = p => t => ({ dy: -Math.abs(wave(t * 4 + p)) * 4 });
+const walk = p => t => ({ dx: wave(t * 1.5 + p) * 5, dy: -Math.abs(wave(t * 6 + p)) * 1.2, rot: wave(t * 6 + p) * .04 });
+const float = p => t => ({ dx: wave(t + p) * 2, dy: wave(t * 2 + p) * 3 });
+const swim = p => t => ({ dx: wave(t + p) * 12, dy: wave(t * 3 + p) * 1.5, rot: wave(t * 5 + p) * .05 });
+const twinkle = t => ({ a: .55 + .45 * wave(t * 6) });
+// [parça adı, karakter, hareket]; ilk eşleşen kazanır.
+const MOTIONS = [
+  [/^Küçük creeper/, 'kucuk', hop(1.5)], [/^Creeper/, 'creeper', hop(0)],
+  [/^(Domuz|Burun delikleri)/, 'domuz', hop(1)], [/^(Köylü|Cübbe)/, 'koylu', walk(2)],
+  [/^(Enderman|Elindeki|Bloğun)/, 'ender', float(0)], [/^Ghast/, 'ghast', float(2)], [/^Ateş topu/, 'ates', swim(0)],
+  [/^(Steve|Göz|Burun$|Sakal|Ağız|Tişört|Yaka|Kollar$|Pantolon|Ayakkabılar|Kılıç|Elmas kılıç)/, 'steve', walk(0)],
+  [/^Zombi/, 'zombi', walk(0)], [/^(İskelet|Kaburga|Yay$)/, 'iskelet', walk(2)],
+  [/^Örümcek/, 'orumcek', t => ({ dx: wave(t * 3) * 6, dy: -Math.abs(wave(t * 12)) })],
+  [/^(İnek|Boynuzlar)/, 'inek', hop(0)], [/^Koyun/, 'koyun', hop(1)], [/^Tavuk/, 'tavuk', hop(2)],
+  [/^Mürekkep/, 'murekkep', float(0)], [/^Büyük balık/, 'buyuk', swim(0)], [/^Küçük balık/, 'kucukbalik', swim(3)],
+  [/^Baloncuklar/, 'balon', t => ({ dy: -(t * 6 % 20) + 10 })],
+  [/^(Ejderha kanatları|Kanat)/, 'kanat', t => ({ dy: wave(t * 2) * 3, sy: 1 + wave(t * 6) * .25 })],
+  [/^(Ejderha|Karın)/, 'ejderha', t => ({ dy: wave(t * 2) * 3 })],
+  [/^Güneş/, 'gunes', t => ({ rot: t * .8 })], [/^(Ay$|End kristali|Kristal)/, 'ay', t => ({ sx: 1 + wave(t * 3) * .08, sy: 1 + wave(t * 3) * .08 })],
+  [/^Bulutlar/, 'bulut', t => ({ dx: wave(t * .6) * 8 })], [/^(Yıldızlar|Portal ışıkları|Lav|Işık taşı)/, 'isik', twinkle],
+];
+const motionOf = name => MOTIONS.find(([pattern]) => pattern.test(name));
+console.assert(motionOf('Ayakkabılar')[1] === 'steve' && motionOf('Burun delikleri')[1] === 'domuz' && !motionOf('Çimen'), 'hareket eşleme bozuk');
+
+function newCanvas(w = W * CELL, h = H * CELL) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+function strokeLines(ctx, d, x = 0, y = 0) {
+  ctx.save();
+  ctx.translate(-x * CELL, -y * CELL);
+  ctx.scale(CELL, CELL);
+  ctx.strokeStyle = '#222';
+  ctx.lineWidth = .35;
+  ctx.stroke(new Path2D(d));
+  ctx.restore();
+}
+// Sahneyi sabit zemin ve hareketli karakterlere ayırır.
+function cut(picture) {
+  const { canvas, grid, names, keys } = picture;
+  const groups = new Map();
+  if (grid && !picture.photo)
+    grid.forEach((row, y) => row.forEach((id, x) => {
+      const found = id && motionOf(names[id]);
+      if (!found) return;
+      const [, key, move] = found;
+      if (!groups.has(key)) groups.set(key, { move, cells: [], first: id });
+      const g = groups.get(key);
+      g.first = Math.min(g.first, id);
+      g.cells.push([x, y]);
+    }));
+  const base = newCanvas(), b = base.getContext('2d');
+  b.fillStyle = picture.pixel ? '#7ec0ee' : '#fff';
+  b.fillRect(0, 0, base.width, base.height);
+  const dance = t => ({ dy: -Math.abs(wave(t * 4)) * 4, rot: wave(t * 4) * .08, sx: 1 + wave(t * 8) * .03, sy: 1 - wave(t * 8) * .03 });
+  if (!groups.size) {
+    // Kendi karakteri ve fotoğraf: resmin tamamı dans eder.
+    const sprite = newCanvas(), s = sprite.getContext('2d');
+    if (!picture.pixel) { s.fillStyle = '#fff'; s.fillRect(0, 0, sprite.width, sprite.height); }
+    s.drawImage(canvas, 0, 0);
+    if (picture.lines) strokeLines(s, picture.lines);
+    return { base, sprites: [{ sprite, x: 0, y: 0, move: dance }] };
+  }
+  b.drawImage(canvas, 0, 0);
+  // Karakterin bıraktığı boşluk aynı satırdaki en yakın sabit hücreyle kapatılır.
+  const moving = new Set([...groups.values()].flatMap(g => g.cells.map(([x, y]) => y * W + x)));
+  const still = keys.map(row => [...row]);
+  for (const at of moving) {
+    const x = at % W, y = Math.floor(at / W);
+    for (let d = 1; d < W; d++) {
+      const from = [x - d, x + d].find(c => c >= 0 && c < W && !moving.has(y * W + c));
+      if (from === undefined) continue;
+      b.fillStyle = '#fff';
+      b.fillRect(x * CELL, y * CELL, CELL, CELL);
+      b.drawImage(canvas, from * CELL, y * CELL, CELL, CELL, x * CELL, y * CELL, CELL, CELL);
+      still[y][x] = keys[y][from];
+      break;
+    }
+  }
+  strokeLines(b, outline(still));
+  const sprites = [...groups.values()].sort((a, c) => a.first - c.first).map(({ move, cells }) => {
+    const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]);
+    const x = Math.min(...xs), y = Math.min(...ys);
+    const sprite = newCanvas((Math.max(...xs) - x + 1) * CELL, (Math.max(...ys) - y + 1) * CELL), s = sprite.getContext('2d');
+    const only = keys.map(row => row.map(() => '0'));
+    for (const [cx, cy] of cells) {
+      only[cy][cx] = keys[cy][cx];
+      s.fillStyle = '#fff';
+      s.fillRect((cx - x) * CELL, (cy - y) * CELL, CELL, CELL);
+      s.drawImage(canvas, cx * CELL, cy * CELL, CELL, CELL, (cx - x) * CELL, (cy - y) * CELL, CELL, CELL);
+    }
+    strokeLines(s, outline(only, v => v, '0'), x, y);
+    return { sprite, x, y, move };
+  });
+  return { base, sprites };
+}
+let show = null; // oynayan animasyon
+function stopShow() {
+  if (!show) return;
+  cancelAnimationFrame(show.frame);
+  show.screen.remove();
+  show = null;
+  $('play').textContent = '▶️ Canlandır';
+}
+function play() {
+  stopShow();
+  zoomOut();
+  const { base, sprites } = cut(current), screen = newCanvas(), ctx = screen.getContext('2d');
+  screen.className = 'show';
+  screen.onpointerdown = stopShow;
+  $('board').append(screen);
+  const render = t => {
+    ctx.drawImage(base, 0, 0);
+    for (const { sprite, x, y, move } of sprites) {
+      const { dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, a = 1 } = move(t);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(x * CELL + sprite.width / 2 + dx * CELL, y * CELL + sprite.height / 2 + dy * CELL);
+      ctx.rotate(rot);
+      ctx.scale(sx, sy);
+      ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+      ctx.restore();
+    }
+  };
+  show = { screen, render, frame: 0 };
+  let start;
+  const tick = now => {
+    start ??= now;
+    render((now - start) / 1000);
+    show.frame = requestAnimationFrame(tick);
+  };
+  render(0);
+  show.frame = requestAnimationFrame(tick);
+  $('play').textContent = '⏹️ Durdur';
+  [523, 659, 784, 659, 784, 1047].forEach((f, i) => beep(f, .15, i * .18, 'triangle'));
+}
+$('play').onclick = () => show ? stopShow() : play();
 
 // iOS Safari user-scalable=no'yu yok sayar; iki parmakla büyütme ve çift dokunuş burada da engellenir.
 for (const type of ['gesturestart', 'dblclick']) document.addEventListener(type, e => e.preventDefault());
